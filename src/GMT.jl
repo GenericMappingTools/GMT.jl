@@ -187,6 +187,7 @@ export
 	decorated, vector_attrib, wiggle, wiggle!, xyz2grd, gmtbegin, gmtend, gmthelp, subplot, gmtfig, inset, showfig,
 	earthtide, gmt2grd, gravfft, gmtgravmag3d, gravmag3d, grdgravmag3d, gravprisms, grdseamount, parkermag, parkergrav, kovesi,
 	pscoupe, pscoupe!, coupe, coupe!, psmeca, psmeca!, meca, meca!, psvelo, psvelo!, sac, sac!, velo, velo!, gmtisf, getbyattrib,
+	fdsn_stations, fdsn_waveforms,
 	inpolygon, inwhichpolygon, pcolor, pcolor!, triplot, triplot!, trisurf, trisurf!, grdrotater, imagesc, upGMT, boxes,
 	segy, segy!, segyz, segyz!, segy2grd, stereonet, stereonet!, add_opt, isgeog, numel, scan_opt, extrema_nan, parse_RIr,
 	close_PS_file, getsize, meshgrid, parse_B, parse_BJR, parse_I,
@@ -413,6 +414,7 @@ include("segy/segy.jl")
 include("segy/segy2grd.jl")
 include("seis/gmtisf.jl")
 include("seis/pssac.jl")
+include("seis/fdsn.jl")
 include("geodesy/psvelo.jl")
 include("geodesy/earthtide.jl")
 include("imgmorph/bwdist.jl")

@@ -90,6 +90,7 @@ using InteractiveUtils
 	include("test_findpeaks.jl")
 	include("test_hampel.jl")
 	include("test_maregrams.jl")
+	include("test_fdsn.jl")
 	include("test_lepto_funs.jl")
 	include("test_beziers.jl")
 	include("test_cody.jl")
