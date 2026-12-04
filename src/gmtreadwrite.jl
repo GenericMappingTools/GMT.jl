@@ -12,6 +12,8 @@ the chance of letting the data type be guessed via the file extension. Known ext
 - Datasets:   .arrow .arrows .shp .kml .kmz .json .gmt .feather .fgb .gpkg .geojson .gpx .gml .ipc .parquet .sqlite
 - CPT:        .cpt
 - PostScript: .ps, .eps
+- Seismograms: .sac (SAC), .mseed .miniseed .msd (miniSEED 2.4), each optionally followed by .gz or .zip.
+  See "Reading seismograms" below.
 
 Parameters
 ----------
@@ -28,6 +30,11 @@ Specify data type (with *type*=true, e.g. `img=true`).  Choose among:
 - `ogr`: Load a dataset via GDAL OGR (a table of numbers). Many things can happen here.
 
 - `ps`: Load a PostScript file
+
+- `sac`: Load a SAC seismogram (or a `.gz` of one, or all the SAC files in a `.zip`), whatever the file name.
+
+- `mseed` | `miniseed`: Load a miniSEED file (or a `.gz` of one, or all the miniSEED files in a `.zip`),
+  whatever the file name.
 
 - `gdal`: Force reading the file via GDAL. Should only be used to read grids.
 
@@ -77,13 +84,111 @@ Specify data type (with *type*=true, e.g. `img=true`).  Choose among:
 - $(_opt_bi)
 - $(_opt_f)
 
-Example: to read a nc called 'lixo.grd'
+Reading seismograms (SAC and miniSEED)
+--------------------------------------
+
+`gmtread` reads the two file formats in which seismic waveforms are exchanged: **SAC** (Seismic Analysis
+Code) and **miniSEED** (the data records of the SEED format, what FDSN data centres serve). Both are decoded
+by GMT.jl's own pure-Julia readers; no external library or program is needed.
+
+### Which files are read as seismograms
+
+A file is read as a seismogram when any of these holds, checked in this order:
+
+1. `sac=true` (SAC) or `mseed=true` / `miniseed=true` (miniSEED) is given. The file name is then ignored.
+2. The name ends in `.sac` (SAC) or in `.mseed`, `.miniseed` or `.msd` (miniSEED), in any case (`.SAC`
+   too), optionally followed by `.gz` or `.zip`: *e.g.* `x.sac`, `x.SAC.gz`, `x.mseed.zip`.
+3. The extension identifies no other type `gmtread` knows (`ANMO.BHZ`, `x.ms`, `x.z`, no extension at all,
+   a `.zip` with no format in its name) and the file's header is a seismogram header:
+   - miniSEED 2.4: the record starts with a 6-character sequence number (digits, spaces or NULs), a data
+     quality indicator `D`, `R`, `Q` or `M`, a space or NUL, and a start year between 1900 and 2100 with a
+     day of year between 1 and 366 (in either byte order);
+   - miniSEED 3: the record starts with `MS` followed by the version byte 3;
+   - SAC: the header version `NVHDR` (header word 76) is 6 or 7 and the number of samples `NPTS` (word 79)
+     is not negative, both read in the same byte order.
+
+   miniSEED is tested first: its test looks at text bytes, while the SAC test reads two binary numbers that
+   miniSEED sample data could match by chance. For a `.gz` the test is made on the uncompressed content;
+   for a `.zip` the file is a seismogram archive if any of its members passes.
+
+A file that is a seismogram but whose extension `gmtread` knows as something else (a SAC file saved as
+`.dat`, say) must be read with `sac=true` or `mseed=true`.
+
+### Compressed files and archives
+
+- `.gz`: the file is uncompressed in memory and read as one seismogram file.
+- `.zip`: every member that is a seismogram of the requested (or detected) format is read; members that are
+  not (a README, instrument-response files, ...) are skipped. An archive with no such member is an error.
+  This is the form in which FDSN data centres deliver SAC data (`format=sac.zip`).
+
+### SAC
+
+Binary SAC files are read in either byte order, header versions 6 and 7 (version 7 files also carry `delta`
+and `b` in double precision at the end of the file, and those are the values used). Both evenly sampled
+files (`LEVEN` true) and unevenly sampled ones (`LEVEN` false, the times are read from the file) are read.
+
+- A single SAC file (plain or `.gz`) returns one ``GMTdataset``; a `.zip` returns a `Vector{GMTdataset}`, one
+  element per SAC file in it, in the alphabetical order of the members' names.
+- The two columns are the sample time and the sample value. When the SAC reference time (`nzyear`, `nzjday`,
+  `nzhour`, `nzmin`, `nzsec`, `nzmsec`) is defined, the time is absolute: seconds since 1970-01-01 UTC,
+  flagged as a time column so that plots show calendar time. Otherwise it is the time in seconds relative to
+  the reference, `b + k*delta`.
+- The column names are `"time"` (absolute) or `"time(s)"` (relative) and the channel id.
+- `header` holds the `NET.STA.LOC.CHA` id, built from `knetwk`, `kstnm`, `khole` and `kcmpnm`.
+- `attrib` holds every DEFINED header variable (a value of -12345 means undefined in SAC, and those are left
+  out), under its SAC name, as a string:
+  - floats: `delta`, `depmin`, `depmax`, `scale`, `odelta`, `b`, `e`, `o`, `a`, `t0` ... `t9`, `f`,
+    `resp0` ... `resp9`, `stla`, `stlo`, `stel`, `stdp`, `evla`, `evlo`, `evel`, `evdp`, `mag`,
+    `user0` ... `user9`, `dist`, `az`, `baz`, `gcarc`, `depmen`, `cmpaz`, `cmpinc`, `xminimum`, `xmaximum`,
+    `yminimum`, `ymaximum`, ...;
+  - integers: `nzyear`, `nzjday`, `nzhour`, `nzmin`, `nzsec`, `nzmsec`, `nvhdr`, `norid`, `nevid`, `npts`,
+    `nwfid`, `nxsize`, `nysize`, `leven`, `lpspol`, `lovrok`, `lcalda`, ...;
+  - enumerated ones by NAME, not number: `iftype`, `idep`, `iztype`, `iinst`, `istreg`, `ievreg`, `ievtyp`,
+    `iqual`, `isynth`, `imagtyp`, `imagsrc`, `ibody` (*e.g.* `"idep" => "IVEL"`, `"iftype" => "ITIME"`);
+  - text: `kstnm`, `kevnm`, `khole`, `ko`, `ka`, `kt0` ... `kt9`, `kf`, `kuser0` ... `kuser2`, `kcmpnm`,
+    `knetwk`, `kdatrd`, `kinst`.
+
+  Plus, under friendlier names: `Network`, `Station`, `Location`, `Channel`, `SampleRate` (1/`delta`, for
+  evenly sampled files), `StartTime` (when the time is absolute) and `File` (the file's name).
+
+### miniSEED
+
+miniSEED 2.4 (SEED data records) is read, in either byte order, with any record length, and with these data
+encodings: Steim-1, Steim-2, 16- and 32-bit integers, 32- and 64-bit floats. Records without samples (log
+records, ASCII encoding) are skipped. miniSEED 3 files are recognized and stop with the message
+"miniSEED version 3 records are not supported.".
+
+- The result is always a `Vector{GMTdataset}`, one element per CONTINUOUS trace, sorted by channel id and
+  then by time: the records of a channel are joined in time order, and a gap or an overlap larger than half
+  a sample, or a change of sample rate, starts a new trace. So a channel with gaps gives one trace per
+  continuous piece. Records of one channel may be spread over several files of a `.zip`: they are joined
+  just the same.
+- Each trace has two columns, the sample time (seconds since 1970-01-01 UTC, flagged as a time column so that
+  plots show calendar time) and the sample value (raw counts as stored: no instrument correction is applied).
+  The column names are `"time"` and the channel id.
+- `header` is the `NET.STA.LOC.CHA` id; `attrib` holds `Network`, `Station`, `Location`, `Channel`,
+  `Quality` (the data quality indicator of the first record: `D`, `R`, `Q` or `M`), `SampleRate` (samples
+  per second) and `StartTime` (the first sample's time, as a `DateTime` string).
+
+Examples
+--------
+
+To read a nc called 'lixo.grd'
 
     G = gmtread("lixo.grd");
 
 to read a jpg image with the bands reversed
 
     I = gmtread("image.jpg", band=[2,1,0]);
+
+to read seismograms: a miniSEED file, a SAC file, a `.zip` of SAC files as sent by an FDSN data centre,
+and a SAC file whose name does not say so (forced with `sac=true`)
+
+    M = gmtread("IU.ANMO.00.BHZ.mseed");          # Vector{GMTdataset}, one per continuous trace
+    S = gmtread("IU.ANMO.00.BHZ.2025.210.232000.1.SAC");
+    S.attrib["stla"], S.attrib["stlo"]             # station latitude and longitude, from the SAC header
+    Z = gmtread("waveforms.sac.zip");             # every SAC file inside the zip
+    X = gmtread("ANMO_vertical.dat", sac=true);
 """
 function gmtread(fname::String; kwargs...)
 	d = init_module(false, kwargs...)[1]		# Also checks if the user wants ONLY the HELP mode
@@ -92,6 +197,10 @@ end
 function gmtread(fname::String, d::Dict{Symbol, Any})
 
 	endswith(fname, ".xlsx") && return read_xls(fname; d...)		# Excel extension
+	# Seismograms: forced with 'sac=true' / 'mseed=true', or recognized by name (.sac, .mseed, .miniseed, .msd, each
+	# optionally followed by .gz or .zip). Other names are sniffed further down.
+	(((val = find_in_dict(d, [:sac])[1]) !== nothing && val != false) || is_sac_name(fname)) && return read_sac(fname)
+	(((val = find_in_dict(d, [:mseed :miniseed])[1]) !== nothing && val != false) || is_mseed_name(fname)) && return read_mseed(fname)
 
 	#fname::String = _fname					# Because args signatures seam to worth shit in body.
 	#d = init_module(false, kwargs...)[1]	# Also checks if the user wants ONLY the HELP mode
@@ -187,7 +296,13 @@ function gmtread(fname::String, d::Dict{Symbol, Any})
 	(opt_T == "" && opt_bi != "") && (opt_T = " -Td")	# If asked to read binary, must be a 'data' file.
 
 	if (opt_T == "")
-		((opt_T = guess_T_from_ext(fname)) == "") && error("Must select the input data type (grid, image, dataset, ogr, cmap or ps)")
+		if ((opt_T = guess_T_from_ext(fname)) == "")
+			# Unknown extension (.ms, ANMO.BHZ, .z, a .zip of seismograms, ...). miniSEED first: its sniff checks ASCII
+			# header bytes, while the SAC one reads two binary words that a miniSEED data payload could match by chance.
+			is_mseed_file(fname) && return read_mseed(fname)
+			is_sac_file(fname)   && return read_sac(fname)
+			error("Must select the input data type (grid, image, dataset, ogr, cmap or ps)")
+		end
 		(opt_T == " -Tg" && haskey(d, :ignore_grd)) && return nothing	# contourf uses this
 		if (opt_T == " -To" && fname[1] == '@')		# Because GMT ogrread does not know the '@' mechanism.
 			fname = joinpath(readlines(`gmt --show-userdir`)[1], "cache", fname[2:end])
@@ -316,7 +431,7 @@ function gmtread(fname::String, d::Dict{Symbol, Any})
 	(Sys.iswindows()) && run(`cmd /c set GDAL_HTTP_UNSAFESSL=YES`)
 	API2 = GMT_Create_Session("GMT", 2, GMT_SESSION_NOEXIT + GMT_SESSION_EXTERNAL + GMT_SESSION_NOGDALCLOSE + GMT_SESSION_COLMAJOR);
 
-	drop_islands = (find_in_dict(d, [:no_islands :no_holes])[1] !== nothing) ? true : false
+	drop_islands = (find_in_dict(d, [:no_islands :no_holes])[1] !== nothing)
 	x = (opt_R == "") ? [0.0, 0, 0, 0] : opt_R2num(opt_R)		# See if we have a limits request
 	lims = tuple(vcat(x,[0.0, 0.0])...)
 	GC.@preserve fname begin
@@ -436,7 +551,7 @@ function file_has_time!(fname::String, D::GDtype, corder::Vector{Int}=Int[], opt
 	startswith(fname, "http") && return nothing			# We can't "open(fname)" beloow
 
 	#line1 = split(collect(Iterators.take(eachline(fname), 1))[1])	# Read first line and cut it in tokens
-	isone = isa(D, GMTdataset) ? true : false
+	isone = isa(D, GMTdataset)
 	if (isone && isempty(D.colnames)) || (!isone && isempty(D[1].colnames))		# If no colnames set yet
 		names_str = (isone) ? ["col.$i" for i=1:size(D,2)] : ["col.$i" for i=1:size(D[1],2)]
 		isone ? (D.colnames = names_str) : [D[k].colnames = names_str for k = 1:lastindex(D)]	# Default col names
@@ -1039,7 +1154,6 @@ end
 """lectureEntete(carte) — reads the header, returns nb of header lines read (nt)."""
 function lectureEntete(carte::ModeleCarte)::Int
 	#seekstart(carte.fp)
-	nt = 0
 
 	carte.es = Int(read(carte.fp, Int32))
 	carte.sf = Int(read(carte.fp, Int32))
