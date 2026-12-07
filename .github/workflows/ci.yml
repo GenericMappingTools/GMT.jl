@@ -31,7 +31,7 @@ jobs:
           - '~1.14.0-0'
           - 'nightly'
         os:
-          - ubuntu-latest
+          - ubuntu-24.04
           #- ubuntu-20.04
           - macos-latest
           - windows-latest
@@ -41,7 +41,7 @@ jobs:
           # Linux
           - name: Linux - Compile only
             #os: ubuntu-20.04
-            os: ubuntu-latest
+            os: ubuntu-24.04
             run_in_pr : true
           - name: macOS
             os: macos-latest
