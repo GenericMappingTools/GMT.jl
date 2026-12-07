@@ -1135,8 +1135,8 @@ See https://gdal.org/doxygen/ogr__geocoding_8h.html
 
 ### Arguments
 - `address`: The string to geocode.
-- `options`: These are the options passed to GDAL and in the form of a vector of strings. For example,
-  the default is equivalent to `options=["SERVICE", "OSM_NOMINATIM"]`.
+- `options`: These are the options passed to GDAL and in the form of a vector of "KEY=VALUE" strings. For example,
+  the default is equivalent to `options=["SERVICE=OSM_NOMINATIM"]` (the pairs form `["SERVICE", "OSM_NOMINATIM"]` also works).
     - "CACHE\\_FILE" : Defaults to "ogr\\_geocode\\_cache.sqlite" (or otherwise "ogr\\_geocode\\_cache.csv" if the
       SQLite driver isn't available). Might be any CSV, SQLite or PostgreSQL datasource.
     - "READ_CACHE" : "TRUE" (default) or "FALSE"
@@ -1171,9 +1171,14 @@ useful to use in the `mosaic` program. For that purpose, the returned BB is sore
 function geocoder(address::String; options=String[])::GDtype
 	# Get the geocoder info for a given address. Adapted from https://www.itopen.it/geocoding-with-gdal/
 
-	_ops = isempty(options) ? C_NULL : options	# The default is ["SERVICE", "OSM_NOMINATIM"]
-	hSession = Gdal.OGRGeocodeCreateSession(_ops)
-	hLayer = Gdal.OGRGeocode(hSession, address, C_NULL, [""])
+	# GDAL wants a NULL-terminated "KEY=VALUE" list. Accept also the old ["KEY", "VALUE", ...] pairs form.
+	kv = (isempty(options) || all(contains.(options, '='))) ? String.(options) :
+	     [string(options[k], "=", options[k+1]) for k = 1:2:length(options)-1]
+	hSession = GC.@preserve kv begin
+		_ops = isempty(kv) ? C_NULL : vcat([Base.unsafe_convert(Cstring, s) for s in kv], Cstring(C_NULL))
+		Gdal.OGRGeocodeCreateSession(_ops)
+	end
+	hLayer = Gdal.OGRGeocode(hSession, address, C_NULL, C_NULL)
 	hLayer == C_NULL && (@warn("Geocoding failed for the address $address"); return GMTdataset())
 	hFDefn = Gdal.OGR_L_GetLayerDefn(hLayer)
 	hFeature = Gdal.OGR_L_GetNextFeature(hLayer)
