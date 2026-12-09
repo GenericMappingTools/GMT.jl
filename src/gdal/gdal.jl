@@ -1703,7 +1703,8 @@ end
 	gdalinfo(ds::IDataset, opts::Vector{String}=String[]) = gdalinfo(Dataset(ds.ptr), opts)
 	function gdalinfo(fname::AbstractString, opts=String[])
 		CPLPushErrorHandler(@cfunction(CPLQuietErrorHandler, Cvoid, (UInt32, Cint, Cstring)))	# Suppress error messages
-		o = gdalinfo(unsafe_read(fname; options=opts), opts)
+		ds = unsafe_read(fname; options=opts)
+		o = try gdalinfo(ds, opts) finally destroy(ds) end		# unsafe_read has no finalizer: close it, or the file stays open
 		CPLPopErrorHandler();
 		return o
 	end
