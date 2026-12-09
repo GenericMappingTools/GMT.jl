@@ -209,7 +209,7 @@ function gmtread(fname::String, d::Dict{Symbol, Any})
 	cmd, opt_h = parse_h(d, cmd)
 	cmd = parse_common_opts(d, cmd, [:V_params :f])[1]
 	cmd, opt_bi = parse_bi(d, cmd)
-	proggy = "read "						# When reading an entire grid cube, this will change to 'grdinterpolate'
+	proggy = "read "						# When reading an entire grid cube, this will change to 'read -Tu' (GMT's cube reader)
 	doTimeCheck = true						# By default check for time columns in text files
 	opt_J = ""								# Will hold a grdproject proj string if `proj` and `convert`options are used.
 
@@ -248,7 +248,7 @@ function gmtread(fname::String, d::Dict{Symbol, Any})
 			if ((val = find_in_dict(d, [:layer :layers :band :bands])[1]) !== nothing)
 				if     (isa(val, Real))           fname *= @sprintf("[%d]", val-1)
 				elseif (isa(val, AbstractArray))  fname *= @sprintf("[%d,%d]", val[1]-1, val[2]-1)	# A 4D array
-				elseif ((isa(val, String) || isa(val, Symbol)) && (string(val) == "all")) proggy = "grdinterpolate "
+				elseif ((isa(val, String) || isa(val, Symbol)) && (string(val) == "all")) proggy = "read -Tu "	# NOT grdinterpolate: it re-interpolates every layer (NaN of a neighbour layer spread into valid nodes)
 				end
 			end
 		end
@@ -260,15 +260,15 @@ function gmtread(fname::String, d::Dict{Symbol, Any})
 			else
 				endswith(fname, "=gd") && (fname = fname[1:end-3])	# Further up, we might have added "=gd" to fname.
 				ds = Gdal.unsafe_read(fname)
-				(Gdal.nraster(ds) < 2) &&			# Check that file is indeed a cube
+				nb = Gdal.nraster(ds);  Gdal.GDALClose(ds.ptr)		# only the band count was wanted: close it, or the file stays open
+				(nb < 2) &&			# Check that file is indeed a cube
 					(println("\tThis file ($fname) does not contain cube data (more than one layer).
-					\n\tRun 'println(gdalinfo(\"$fname\"))' for details.");
-					Gdal.GDALClose(ds.ptr); return nothing)
+					\n\tRun 'println(gdalinfo(\"$fname\"))' for details."); return nothing)
 				if (isa(val, String) || isa(val, Symbol) || isa(val, Real))
 					bd_str::String = string(val)::String
 					(via_gdal) && (gdopts = string(" -b ", bd_str))
 					if (bd_str == "all")
-						proggy = via_gdal ? "gdalread" : "grdinterpolate "
+						proggy = via_gdal ? "gdalread" : "read -Tu "		# the cube as it is, never re-interpolated
 					else
 						fname = string(fname, "+b", parse(Int, bd_str)-1)	# Should be possible to have a GDAL alternative here.
 					end
