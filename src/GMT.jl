@@ -127,6 +127,7 @@ const CONVERT_SYNTAX = Ref{Bool}(false)				# To only convert to hard core GMT sy
 const SHOW_KWARGS = Ref{Bool}(false)				# To just print the kwargs of a option call)
 const isFranklin = Ref{Bool}(false)					# Only set/unset by the Docs building scripts.
 const isJupyter = Ref{Bool}(false)					# Jupyter and Modern need special treatment (Quarto).
+const SHOW_HOOK = Ref{Any}(nothing)					# If set, a function f(fname) that shows a finished fig instead of the system viewer
 const isPSclosed = Ref{Bool}(false)					# Modern mode will close the PS at the end. We need to know that
 const noGrdCopy = Ref{Bool}(false)					# If true, grids are sent without transpose/copy
 const grdInCopy = Ref{Bool}(false)					# If true, a TR grid goes to GMT as a COPY (the module modifies its input)

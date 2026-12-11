@@ -4348,7 +4348,7 @@ function showfig(d::Dict{Symbol, Any}, fname_ps::String, fname_ext::String, opt_
 		elseif (isPluto)
 			retPluto = true
 		elseif (!isFranklin[])			# !isFranklin is true when building the docs and there we don't want displays.
-			display_file(out)
+			(SHOW_HOOK[] !== nothing) ? SHOW_HOOK[](out) : display_file(out)
 		end
 		reset_theme()
 	end

@@ -1605,7 +1605,24 @@ function resetGMT(dorestart::Bool=true)
 	CTRL.IamInPaperMode[:] = [false, true];	IamInset.active, IamInset.has_J = false, false
 	pocket_call[][1:3] .= nothing;	CTRL.pocket_R[1:2] .= "";	CTRL.figsize .= 0.0
 	CTRL.XYlabels[1] = "";	CTRL.XYlabels[2] = "";	CTRL.returnPS[1] = false
-	(dorestart) && (gmt_restart(); clear_sessions(); DidOneGmtCmd[] = false)
+	# Only OUR session dir goes: other processes' dirs may be LIVE modern sessions (stale ones are cleared by __init__)
+	(dorestart) && (gmt_restart(); clear_own_session(); DidOneGmtCmd[] = false)
+	return nothing
+end
+
+# ---------------------------------------------------------------------------------------------------
+function clear_own_session()
+	# Delete the modern mode session dir of THIS process only. GMT names it after the parent PID (or GMT_SESSION_NAME),
+	# so two processes started by the same parent share that name, but a process with another parent never does.
+	# Deleting every gmt_session.* dir (clear_sessions()) also deleted the live session of any other running process.
+	try
+		(G_API[] == C_NULL) && return nothing
+		API = unsafe_load(convert(Ptr{GMTAPI_CTRL}, G_API[]))
+		(API.session_dir == C_NULL || API.session_name == C_NULL) && return nothing
+		sess = joinpath(unsafe_string(API.session_dir), "gmt_session." * unsafe_string(API.session_name))
+		isdir(sess) && rm(sess, recursive = true)
+	catch
+	end
 	return nothing
 end
 
