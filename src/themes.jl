@@ -32,7 +32,7 @@ This function can be called alone, e.g. `theme("dark")` or as an option in the `
 function theme(name="modern"; kwargs...)
 	# Provide the support for themes
 
-	(!isa(G_API[], Ptr{Nothing}) || G_API[] == C_NULL) && (G_API[] = GMT_Create_Session("GMT", 2, GMT_SESSION_BITFLAGS))
+	(!isa(G_API[], Ptr{Nothing}) || G_API[] == C_NULL) && (G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS))
 
 	d = KW(kwargs)
 	font::String = hlp_desnany_str(d, [:font])
