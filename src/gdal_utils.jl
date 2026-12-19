@@ -1095,6 +1095,17 @@ A GMT grid/image or a GDAL dataset
 """
 function gdalread(fname::AbstractString, optsP=String[]; opts=String[], gdataset=false, kw...)
 	(fname == "") && error("Input file name is missing.")
+	if (!gdataset && occursin(r"^https?://[^?#]*\.(nc|nc4|cdf)([?#].*)?$"i, fname))
+		# A netCDF-4 fetched by GDAL's HTTP driver sits in GDAL's memory, and translating a many-band one from there is ~50x slower
+		# than from a file (measured on a 301-band cube: 5.5 s vs 0.1 s; the download itself takes 1-2 s). Fetch to a temp file instead.
+		tmp = tempname() * ".nc"
+		try
+			Downloads.download(fname, tmp)
+			return gdalread(tmp, optsP; opts=opts, gdataset=gdataset, kw...)
+		finally
+			rm(tmp, force=true)
+		end
+	end
 	ind = findfirst(':', fname)
 	check = (ind === nothing || ind[1] < 3) ? true : false
 	check && startswith(fname, "/vsi") && (check = false)		# Don't check existence of /VSI.../ files
@@ -1121,6 +1132,19 @@ function gdalread(fname::AbstractString, optsP=String[]; opts=String[], gdataset
 	end
 	#Gdal.GDALClose(ds_t.ptr)			# WTF it needs explicit close? To close the file? But sometimes causes a crash.
 	out = (gdataset || ds === nothing) ? ds : gd2gmt(ds)
+	if (driver == "netCDF" && out isa GMTgrid && eltype(out.z) <: AbstractFloat &&
+	    (nd = Gdal.getnodatavalue(Gdal.getband(ds_t, 1))) !== nothing && isfinite(nd))
+		# gdaltranslate only LABELS the band's nodata as NaN (default_gdopts!), it does not change the values: the netCDF fill value
+		# (9.96921e+36) stayed in the data and in the z range. Turn it into NaN here, where the source band's own value is known.
+		nd32 = eltype(out.z)(nd);  nn = 0
+		@inbounds for k in eachindex(out.z)
+			if (out.z[k] == nd32)  out.z[k] = NaN;  nn += 1  end
+		end
+		if (nn > 0)
+			out.range[5], out.range[6] = extrema_nan(out.z)
+			out.hasnans = 2
+		end
+	end
 	Gdal.GDALClose(ds_t.ptr)
 	return out
 end
