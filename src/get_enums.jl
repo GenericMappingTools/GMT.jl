@@ -10,7 +10,7 @@ const global GMT_SESSION_BIN2LIBDIR  = 128	# Reset bindir to libdir. The issue i
 bitflags = GMT_SESSION_NOEXIT + GMT_SESSION_EXTERNAL + GMT_SESSION_NOGDALCLOSE + GMT_SESSION_COLMAJOR
 Sys.iswindows() && (bitflags += GMT_SESSION_BIN2LIBDIR)
 const global GMT_SESSION_BITFLAGS = bitflags
-G_API[] = GMT_Create_Session("GMT", 2, GMT_SESSION_BITFLAGS)
+G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS)
 
 enu = GMT_Get_Enum(G_API[], "GMT_CHAR");	const global GMT_CHAR  = (enu != -99999) ? enu : 0
 enu = GMT_Get_Enum(G_API[], "GMT_UCHAR");	const global GMT_UCHAR  = (enu != -99999) ? enu : 1

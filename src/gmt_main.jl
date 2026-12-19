@@ -62,7 +62,7 @@ function _gmt(cmd::String, args::Vector{Any})
 
 	pad = 2
 	if (!isa(G_API[], Ptr{Nothing}) || G_API[] == C_NULL)
-		G_API[] = GMT_Create_Session("GMT", pad, GMT_SESSION_BITFLAGS)
+		G_API[] = GMT_Create_Session("GMT.jl", pad, GMT_SESSION_BITFLAGS)
 		theme_modern()					# Set the MODERN theme
 		SESSION_USED[] = false
 	end
@@ -281,7 +281,7 @@ function gmt_restart(restart::Bool=true)
 	# Destroy the contents of the current API pointer and, by default, recreate a new one.
 	GMT_Destroy_Session(G_API[])
 	if (restart)
-		G_API[] = GMT_Create_Session("GMT", 2, GMT_SESSION_BITFLAGS)
+		G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS)
 		theme_modern()				# Set the MODERN theme and calls extra_sets()
 	else
 		G_API[] = C_NULL
@@ -1679,7 +1679,7 @@ function gmt_cli(dir::String=""; verbose::Bool=true)
 		proj_data = joinpath(PROJ_jll.artifact_dir, "share", "proj")
 		gdal_data = joinpath(GDAL_jll.artifact_dir, "share", "gdal")
 	else				# System wide GMT. Ask the loaded library where its executables are
-		(!isa(G_API[], Ptr{Nothing}) || G_API[] == C_NULL) && (G_API[] = GMT_Create_Session("GMT", 2, GMT_SESSION_BITFLAGS))
+		(!isa(G_API[], Ptr{Nothing}) || G_API[] == C_NULL) && (G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS))
 		buf = zeros(UInt8, 4096)
 		GMT_Get_Default(G_API[], "API_BINDIR", buf)
 		exe = normpath(joinpath(unsafe_string(pointer(buf)), Sys.iswindows() ? "gmt.exe" : "gmt"))

@@ -444,7 +444,7 @@ using .Laszip
 #using .ImageFeatures
 
 @compile_workload begin
-	G_API[] = GMT_Create_Session("GMT", 2, GMT_SESSION_BITFLAGS)
+	G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS)
 	#GMT.parse_B(Dict{Symbol, Any}(:frame => (annot=10, title="Ai Ai"), :grid => (pen=2, x=10, y=20)), "", " -Baf -BWSen");
 	GMT.theme("dark")
 	GMT.theme_modern()
@@ -554,7 +554,7 @@ Base.precompile(Tuple{typeof(GMT.axis), NamedTuple{(:axes, :annot, :grid), Tuple
 # ---------------------------------------------------------------------------------------------------
 function __init__(test::Bool=false)
 	clear_sessions(3600)# Delete stray sessions dirs older than 1 hour
-	G_API[] = GMT_Create_Session("GMT", 2, GMT_SESSION_BITFLAGS)# (0.010179 sec)
+	G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS)# (0.010179 sec)
 	theme_modern()		# Set the MODERN theme and some more gmtlib_setparameter() calls
 	haskey(ENV, "JULIA_GMT_IMGFORMAT") && (FMT[] = ENV["JULIA_GMT_IMGFORMAT"])
 	f = joinpath(GMTuserdir[1], "theme_jl.txt")
