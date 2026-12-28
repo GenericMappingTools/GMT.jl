@@ -703,8 +703,9 @@ function gmt2gd_meta!(ds, GI)
 	x_min, y_max = GI.range[1], GI.range[4]
 	(GI.registration == 0) && (x_min -= GI.inc[1]/2;  y_max += GI.inc[2]/2)
 	setgeotransform!(ds, [x_min, GI.inc[1], 0.0, y_max, 0.0, -GI.inc[2]])
+	# GMT sets proj4 = "+xy" in the images that it creates from Cartesian data. That's not a PROJ string, it means no projection.
 	if     (GI.wkt != "")    setproj!(ds, GI.wkt)
-	elseif (GI.proj4 != "")  setproj!(ds, toWKT(importPROJ4(GI.proj4), true))
+	elseif (GI.proj4 != "" && GI.proj4 != "+xy")  setproj!(ds, toWKT(importPROJ4(GI.proj4), true))
 	end
 	return ds
 end

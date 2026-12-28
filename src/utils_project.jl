@@ -585,7 +585,7 @@ plotgrid!(Dgrat::Vector{<:GMTdataset}; kw...) = plotgrid(Dgrat; first=false, kw.
 # -----------------------------------------------------------------------------------------------
 """
     cubeplot(img1::Union{GMTimage, String}, img2::Union{GMTimage, String}="", img3::Union{GMTimage, String}="";
-             back::Bool=false, show=false, notop::Bool=false, xlabel="", ylabel="", zlabel="", title="", kw...)
+             back=false, show=false, notop=false, xlabel="", ylabel="", zlabel="", title="", kw...)
 
 Plot images on the sides of a cube. Those images can be provided as file names, or GMTimage objects.
 
@@ -593,7 +593,7 @@ Plot images on the sides of a cube. Those images can be provided as file names, 
   `img1` is mandatory, case in which it will be repeated on the three visible sides of the cube. If `img1` and
   `img2`, the second image is plotted on the two vertical sides. When the three images are provided, the first
   goes to top (or bottom if `back=true`) the second to the *xz* and third to *yz* planes. 
-- `back`: Boolean that defaults to false, meaning that images are printed on the front sides of the cube. If `false`,
+- `back`: Boolean that defaults to false, meaning that images are printed on the front sides of the cube. If `true`,
   the images are printed in the back sides. Use this option when wanting to plot on the walls of a 3D lines/scatter
   or grid views. The default is to print on the front facades.
 - `notop`: If true, do not plot the top side (implies `back=false`)
@@ -607,11 +607,15 @@ The `kw...` keyword/value options may be used to pass:
   other modules that accept this option (*e.g.* ``coast``). It defaults to "0/9/0/9/-9/0"
 - `figsize`: Select the horizontal size(s). Defaults to 15x15 cm.
 - `zsize`: Sets the size of *z* axis in cm. The default is 15.
-- `view`: The view point. Default is `(135,30)`. WARNING: only azimute views from the 4rth quadrant are implemented.
+- `view`: The view point as `(azimuth, elevation)`. Default is `(135,30)`. Any azimuth is accepted and the two vertical
+  walls where the images are plotted are the ones facing the viewer (or the opposite ones if `back=true`). For example,
+  they are the South and East walls for `view=(135,30)` but the North and West for `view=(315,30)`. Images are always
+  plotted with their left side at the wall's minimum *x* (or *y*) coordinate, so in walls where that coordinate grows
+  to the left of the viewer they show up mirrored.
 - `transparency`: Sets the image's transparency level in the [0,1] or [0 100] intervals. Default is opaque.
-- `inset` or `hole`: Draws an inset hole in the cube's Southern wall. This option is a tuple with the form:
-  ``((img1,img2[,img3]), width=?, [depth=?])`` where ``(img1,img2[,img3])`` are the images of the `north`
-  (that is, the plane whose normal is `y`) and `west` (that is, the plane whose normal is `x`)
+- `inset` or `hole`: Draws an inset hole in the cube's vertical edge that is closest to the viewer. This option is a
+  tuple with the form: ``((img1,img2[,img3]), width, [depth])`` where ``(img1,img2[,img3])`` are the images of the
+  inner walls whose normal is `y` (the `north` one in the default view) and `x` (the `west` one in the default view)
   and, optionally, `bottom` sides of the inset. The `width` and `depth` are the width and depth of the inset.
   If `depth` is not provided it defaults to `width`. These values **must** be given in percentage of the cube's width
   and can be given in the [0-1] or [0-100] interval.
@@ -620,98 +624,317 @@ The `kw...` keyword/value options may be used to pass:
   single argument or as a tuple of arguments, where first must be the colormap and second [and optional a third]
   are the axes colorbar labels taking the form: `cmap=(C, "xlabel=Blabla1"[, "ylabel=Blabla2"])`.
 """
-function cubeplot(fname1::Union{GMTimage, String}, fname2::Union{GMTimage, String}="", fname3::Union{GMTimage, String}="";
-                  back::Bool=false, notop::Bool=false, xlabel="", ylabel="", zlabel="", title="", first=true, show=false, coast=nothing, kw...)
-	# ...
-	d = KW(kw)
-	opt_R = ((txt::String = parse_R(d, "")[2]) != "") ? txt[4:end] : "0/9/0/9/-9/0"
-	opt_J = ((txt = parse_J(d, "", default=" ")[2]) != "") ? txt[4:end] : "X15/0";	txt = ""
-	opt_JZ = ((txt = parse_JZ(d, "")[2]) != "") ? txt[5:end] : "15";
-	txt == "" && (CTRL.pocket_J[3] = " -JZ15")
-	opt_p = ((txt = parse_p(d, "")[2]) != "" && txt != " -p") ? txt[4:end] : "135/30"
-	opt_t = ((txt = parse_t(d, "")[2]) != "") ? txt[4:end] : "0"
-	front, see = !back, show == 1
+# The cubeplot methods are only stubs. They wrap the many types accepted in input so that the functions that do the
+# work always see the same concrete types and compile only once. Same for the options, that travel in a Dict.
+cubeplot(fname1::Union{GMTimage, String}, fname2::Union{GMTimage, String}="", fname3::Union{GMTimage, String}=""; first=true, kw...) =
+	cubeplot_images(cube_wrap(fname1), cube_wrap(fname2), cube_wrap(fname3), first == 1, KW(kw))
+cubeplot!(fname1::Union{GMTimage, String}, fname2::Union{GMTimage, String}="", fname3::Union{GMTimage, String}=""; kw...) =
+	cubeplot_images(cube_wrap(fname1), cube_wrap(fname2), cube_wrap(fname3), false, KW(kw))
 
-	f1 = fname1
-	if     (isempty(fname2) && isempty(fname3))    f2, f3 = fname1, fname1	# Only one image
-	elseif (!isempty(fname2) && !isempty(fname3))  f2, f3 = fname2, fname3	# Three different images
-	else                                           f2, f3 = fname2, fname2	# Two images, repeat second on the vert sides
+function cubeplot_images(f1::wrapGrids, f2::wrapGrids, f3::wrapGrids, first::Bool, d::Dict{Symbol,Any})
+	back, notop, see = cube_bool(d, :back), cube_bool(d, :notop), cube_bool(d, :show)
+	opt_coast = cube_coast(d)
+
+	if     (cube_isempty(f2) && cube_isempty(f3))  f2 = f3 = f1		# Only one image
+	elseif (cube_isempty(f2))                      f2 = f3			# Two images, repeat second on the vert sides
+	elseif (cube_isempty(f3))                      f3 = f2
 	end
+
+	opt_R, opt_p, opt_t, vsz, bak = cube_frame(d, first)
+	azim = parse(Float64, split(opt_p, '/')[1])
+	SN, EW = cube_walls(azim, back)		# Which vertical walls are to be painted depends on the view azimuth
+	if (!notop)
+		opts_img = side_opts(back ? :B : :T, vsz)
+		side_image!(f1, opts_img, opt_t)
+		if (!isempty(opt_coast))
+			opt_Y = ((t = scan_opt(opts_img, "-Y")) != "") ? t : nothing
+			coast!(; Y=opt_Y, opt_coast...)
+		end
+	end
+	side_image!(f2, side_opts(SN, vsz), opt_t)
+	R = side_image!(f3, side_opts(EW, vsz), opt_t)
+
+	if ((val = find_in_dict(d, [:hole :inset])[1]) !== nothing)			# If we have an inset (hole) request
+		(!isa(val, Tuple) || !isa(val[1], Tuple) || !(2 <= length(val) <= 3)) &&
+			error("The 'inset' option must be a tuple with the form ((img1,img2[,img3]), width=?, [depth=?])")
+		hole_width::Float64 = val[2]
+		(hole_width > 1) && (hole_width /= 100)
+		(hole_width > 0.95) && (hole_width = 0.5)	# Must be a funny user
+		hole_depth::Float64 = (length(val) == 3) ? val[3] : hole_width
+		(hole_depth > 1) && (hole_depth /= 100)
+		f1 = cube_wrap((length(val[1]) == 3) ? val[1][3] : mat2img(fill(UInt8(255), 4, 4, 3)))
+
+		# The hole is always at the vertical edge that is closest to the viewer. Its inner walls (that face the viewer)
+		# plus its floor hide exactly the part of the cube that was removed.
+		lims = parse.(Float64, split(opt_R, '/'))
+		wall_SN, wall_EW = cube_walls(azim, false)
+		xspan = (wall_EW == :E) ? (1 - hole_width, 1.0) : (0.0, hole_width)
+		yspan = (wall_SN == :N) ? (1 - hole_depth, 1.0) : (0.0, hole_depth)
+		x_wall = lims[1] + ((wall_EW == :E) ? xspan[1] : xspan[2]) * (lims[2] - lims[1])
+		y_wall = lims[3] + ((wall_SN == :N) ? yspan[1] : yspan[2]) * (lims[4] - lims[3])
+		side_image!(f1, side_opts(:B, vsz, NaN, xspan, yspan), opt_t)
+		side_image!(cube_wrap(val[1][1]), side_opts(:y, vsz, y_wall, xspan), opt_t)
+		R = side_image!(cube_wrap(val[1][2]), side_opts(:x, vsz, x_wall, (0.0,1.0), yspan), opt_t)
+	end
+	CTRL.pocket_J[3] = bak
+	see && showfig(; d...)
+	return R
+end
+
+# -----------------------------------------------------------------------------------------------
+# Convert the variety of types accepted by the cubeplot options into a single concrete type per option.
+cube_wrap(x::String)::wrapGrids = wrapGrids(x, nothing)
+cube_wrap(x::Nothing)::wrapGrids = wrapGrids("", nothing)
+cube_wrap(x::GItype)::wrapGrids = wrapGrids("", x)
+cube_wrap(x) = error("Expected a grid, an image or a file name but got a $(typeof(x))")
+cube_isempty(w::wrapGrids)::Bool = w.fname == "" && isempty(w.grd) && isempty(w.img)
+
+function cube_bool(d::Dict{Symbol,Any}, name::Symbol)::Bool
+	val = pop!(d, name, false)
+	!isa(val, Integer) && error("The '$name' option must be true or false.")
+	return val == 1
+end
+
+function cube_string(d::Dict{Symbol,Any}, name::Symbol)::String
+	val = pop!(d, name, "")
+	!isa(val, AbstractString) && error("The '$name' option must be a string.")
+	return String(val)
+end
+
+# Options for the coast module. An empty Dict means that no coast was requested.
+function cube_coast(d::Dict{Symbol,Any})::Dict{Symbol,Any}
+	val = pop!(d, :coast, false)
+	(val === nothing || val == false) && return Dict{Symbol,Any}()
+	(val == 1) && return Dict{Symbol,Any}(:shore => true, :Vd => 1)
+	!isa(val, Union{NamedTuple, AbstractDict}) && error("The 'coast' option must be true or a NamedTuple with options for the coast module.")
+	return Dict{Symbol,Any}(pairs(val))
+end
+
+# A colormap name is stretched to the [zmin zmax] range. That is also what happens to the default one.
+function cube_cpt(cmap, zmin::Float64, zmax::Float64)::GMTcpt
+	(cmap === nothing) && return makecpt(zmin, zmax)
+	isa(cmap, GMTcpt)  && return cmap
+	(isa(cmap, String) && isfile(cmap)) && return gmtread(cmap, cpt=true)
+	return makecpt(zmin, zmax, C=cmap)
+end
+
+# -----------------------------------------------------------------------------------------------
+"""
+    cubeplot(walls::Vector{<:NamedTuple}; region=?, xlabel="", ylabel="", zlabel="", title="", show=false, kw...)
+
+Plot images on any number of walls, located anywhere inside a cube. Use this method to show inner slices of a volume,
+cut-aways or any other combination of (partial) walls that the other methods do not provide.
+
+- `walls`: A vector of named tuples, one per wall, with the form `(image=I, x=?, y=?, z=?)` where:
+  - `image`: Is a GMTimage, or the name of an image file, with the colors to be plotted in that wall. It is plotted as is.
+  - `x, y, z`: One, and only one, of them must be a number and is the position of the wall along that axis. The others,
+    if provided, are two elements tuples with the wall limits along those axes. Default is the full extent of the axis.
+    For example, `(image=I, x=5)` is a full wall normal to *x* and `(image=I, y=0, x=(0,5))` covers only part of *x*.
+
+  The image's left side goes to the minimum *x* (*y* in walls normal to *x*) of the wall and its top row to the wall's
+  top side (*y* maximum in the horizontal walls). An image covers the wall's own limits, not the entire cube side.
+
+The walls order is not important. They are always plotted from the farthest to the closest to the viewer, and those that
+cross each other are split as needed.
+
+The `region` option, with the six (x_min, x_max, y_min, y_max, z_min, z_max) limits, is mandatory. The `figsize`, `zsize`
+(use a negative size when z is positive down), `view`, `transparency` and `cmap` options are the same as in the method
+that plots images on the cube sides.
+
+### Example: three orthogonal slices that cross each other
+```julia
+I = mat2img(rand(UInt8, 64, 64, 3));
+cubeplot([(image=I, x=5), (image=I, y=5), (image=I, z=5)], region=(0,10,0,10,0,10), zsize=12, view=(200,30), show=true)
+```
+"""
+cubeplot(walls::Vector{<:NamedTuple}; first=true, kw...) = cubeplot_walls([Dict{Symbol,Any}(pairs(w)) for w in walls], first == 1, KW(kw))
+cubeplot!(walls::Vector{<:NamedTuple}; kw...) = cubeplot_walls([Dict{Symbol,Any}(pairs(w)) for w in walls], false, KW(kw))
+
+function cubeplot_walls(walls::Vector{Dict{Symbol,Any}}, first::Bool, d::Dict{Symbol,Any})
+	isempty(walls) && error("The vector of walls is empty.")
+	see = cube_bool(d, :show)
+	(is_in_dict(d, [:R :region :limits]) === nothing) && error("Must provide the cube limits via the 'region' option.")
+	opt_R, opt_p, opt_t, vsz, bak = cube_frame(d, first)
+	lims = parse.(Float64, split(opt_R, '/'))
+	(length(lims) != 6) && error("The 'region' option must have 6 elements (x_min, x_max, y_min, y_max, z_min, z_max).")
+	W = CubeWall[cube_wall(w, lims) for w in walls]
+
+	azim, elev = parse.(Float64, split(opt_p, '/')[1:2])
+	up = (sind(azim) >= 0, cosd(azim) >= 0, (sind(elev) >= 0) == (vsz >= 0))	# Do coordinates grow towards the viewer?
+	local R
+	for w in sort_walls(W, up)
+		x, y, z = cube_spans(w.full, lims, vsz >= 0)
+		opts = side_opts((:x, :y, :z)[w.k], vsz, w.box[w.k][1], x, y, z)
+		if (w.box == w.full)
+			R = side_image!(w.image, opts, opt_t)
+		else						# Only a piece of this wall is to be plotted now. Clip the rest.
+			x, y, z = cube_spans(w.box, lims, vsz >= 0)
+			clip = (w.k == 1) ? (y..., z...) : (w.k == 2) ? (x..., z...) : (x..., y...)
+			R = side_image!(w.image, opts, opt_t, clip, vsz)
+		end
+	end
+	CTRL.pocket_J[3] = bak
+	see && showfig(; d...)
+	return R
+end
+
+# -----------------------------------------------------------------------------------------------
+# A (piece of a) wall normal to axis `k` (1,2,3 = x,y,z). `box` has the limits of this piece and `full` those of the image.
+const CubeBox = NTuple{3, Tuple{Float64,Float64}}
+struct CubeWall
+	image::wrapGrids
+	k::Int
+	box::CubeBox
+	full::CubeBox
+end
+
+# Convert the limits in `box` to fractions of the cube sides. The z ones are counted from the bottom of the plot.
+function cube_spans(box::CubeBox, lims::Vector{Float64}, zup::Bool)::CubeBox
+	x = (box[1] .- lims[1]) ./ (lims[2] - lims[1])
+	y = (box[2] .- lims[3]) ./ (lims[4] - lims[3])
+	z = (box[3] .- lims[5]) ./ (lims[6] - lims[5])
+	return x, y, zup ? z : (1 - z[2], 1 - z[1])
+end
+
+function cube_wall(w::Dict{Symbol,Any}, lims::Vector{Float64})::CubeWall
+	img = get(w, :image, get(w, :img, nothing))
+	!isa(img, Union{GMTimage, String}) && error("Each wall must have an 'image' member with a GMTimage or an image file name.")
+	bad = setdiff(keys(w), (:image, :img, :x, :y, :z))
+	!isempty(bad) && error("Unknown member(s) $(bad) in wall description.")
+	pos = [get(w, s, nothing) for s in (:x, :y, :z)]
+	k = findall(x -> isa(x, Real), pos)
+	(length(k) != 1) && error("Each wall must have one, and only one, of 'x', 'y' or 'z' as a number (the wall's position).")
+	box::CubeBox = ntuple(3) do n
+		lo, hi = lims[2n-1], lims[2n]
+		(pos[n] === nothing) && return (lo, hi)
+		a, b = isa(pos[n], Real) ? (Float64(pos[n]), Float64(pos[n])) : (Float64(minimum(pos[n])), Float64(maximum(pos[n])))
+		(a < lo || b > hi) && error("The wall's '$((:x, :y, :z)[n])' = $(pos[n]) is outside the cube limits ($lo, $hi).")
+		(a == b && n != k[1]) && error("The wall's '$((:x, :y, :z)[n])' range is empty.")
+		return (a, b)
+	end
+	return CubeWall(cube_wrap(img), k[1], box, box)
+end
+
+# -----------------------------------------------------------------------------------------------
+# Sort the walls from the farthest to the closest to the viewer. `up` tells if coordinates along x,y,z grow towards the
+# viewer. This is a binary space partition: pick a wall, put the others in front or behind the plane that contains
+# it (splitting those that cross that plane) and do the same in each of the sides.
+function sort_walls(W::Vector{CubeWall}, up::NTuple{3,Bool})::Vector{CubeWall}
+	(length(W) < 2) && return W
+	crosses(w, k, c) = w.box[k][1] < c < w.box[k][2]
+	n_splits = [count(w -> crosses(w, r.k, r.box[r.k][1]), W) for r in W]
+	r = W[argmin(n_splits)]					# The one that forces less splits.
+	k, c = r.k, r.box[r.k][1]
+	setbox(w, lh) = CubeWall(w.image, w.k, ntuple(n -> (n == k) ? lh : w.box[n], 3), w.full)
+	below, on, above = CubeWall[], CubeWall[], CubeWall[]
+	for w in W
+		lo, hi = w.box[k]
+		if (crosses(w, k, c))  push!(below, setbox(w, (lo, c)));	push!(above, setbox(w, (c, hi)))
+		elseif (lo == hi == c) push!(on, w)
+		elseif (hi <= c)       push!(below, w)
+		else                   push!(above, w)
+		end
+	end
+	far, near = up[k] ? (below, above) : (above, below)
+	return vcat(sort_walls(far, up), on, sort_walls(near, up))
+end
+
+# -----------------------------------------------------------------------------------------------
+# Parse the options that are common to the cubeplot methods and plot the cube's axes and, optionally, a colorbar.
+# Returns the -R, -p & -t arguments, the z axis size and the -JZ option to restore when all is done.
+function cube_frame(d::Dict{Symbol,Any}, first::Bool)::Tuple{String, String, String, Float64, String}
+	xlabel, ylabel, zlabel, title = cube_string(d, :xlabel), cube_string(d, :ylabel), cube_string(d, :zlabel), cube_string(d, :title)
+	opt_R = ((txt::String = parse_R(d, "")[2]) != "") ? txt[4:end] : "0/9/0/9/-9/0"
+	opt_J = ((txt = parse_J(d, "", default=" ")[2]) != "") ? txt[4:end] : "X15/0"
+	opt_JZ = ((txt = parse_JZ(d, "")[2]) != "") ? txt[5:end] : "15"
+	(txt == "") && (CTRL.pocket_J[3] = " -JZ15")
+	opt_p = cube_view(d)
+	opt_t = ((txt = parse_t(d, "")[2]) != "") ? txt[4:end] : "0"
 
 	opt_UVXY = parse_UVXY(d, "")
 	first ? basemap(R=opt_R, J=opt_J, JZ=opt_JZ, p=opt_p, xlabel=xlabel, ylabel=ylabel, zlabel=zlabel, title=title, compact=opt_UVXY) :
 		basemap!(R=opt_R, J=opt_J, JZ=opt_JZ, p=opt_p, xlabel=xlabel, ylabel=ylabel, zlabel=zlabel, title=title, compact=opt_UVXY, B=:autoXYZ)
+
 	if ((val = find_in_dict(d, CPTaliases)[1]) !== nothing)		# See if want to plot a colorbar.
-		if isa(val, GMTcpt)
-			colorbar!(val, position=(outside=true, anchor=:BC, offset="0.9c"), B=:af)
-		elseif isa(val, Tuple)
-			len::Int = length(val)
-			C::GMTcpt = val[1]			# If first arg is not a CPT, an error occurs here.
-			xlabel = startswith(val[2], "xlabel=") ? val[2][8:end] : ""		# These 4 lines are to allow both combinations
-			ylabel = startswith(val[2], "ylabel=") ? val[2][8:end] : ""
-			(xlabel == "" && len == 3) && (xlabel = startswith(val[3], "xlabel=") ? val[3][8:end] : "")
-			(ylabel == "" && len == 3) && (ylabel = startswith(val[3], "ylabel=") ? val[3][8:end] : "")
-			colorbar!(C, position=(outside=true, anchor=:BC, offset="0.9c"), B=:af, xlabel=xlabel, ylabel=ylabel)
+		# When looking from the North the colorbar would be drawn upside down behind the cube. Rotating the view by 180
+		# degrees leaves the base of the cube in the same place but brings the colorbar to the front.
+		spl = split(opt_p, '/')
+		azim = parse(Float64, spl[1])
+		p_bar = (cosd(azim) > 0) ? join([@sprintf("%.12g", mod(azim + 180, 360)), spl[2:end]...], '/') : opt_p
+		bak_view = CURRENT_VIEW[]
+		if (isa(val, Union{GMTcpt, Tuple}))
+			C::GMTcpt = isa(val, Tuple) ? val[1] : val		# If first arg is not a CPT, an error occurs here.
+			labels = isa(val, Tuple) ? String[val[k] for k = 2:length(val)] : String[]
+			getlab(pre) = ((k = findfirst(startswith(pre), labels)) === nothing) ? "" : labels[k][8:end]
+			colorbar!(C, position=(outside=true, anchor=:BC, offset="0.9c"), B=:af, xlabel=getlab("xlabel="), ylabel=getlab("ylabel="), p=p_bar)
 		end
+		CURRENT_VIEW[] = bak_view
 	end
+	# Save pocket_J because side_opts() calls parse_JZ with too few info to preserve it in case of need.
+	return opt_R, opt_p, opt_t, parse(Float64, opt_JZ), CTRL.pocket_J[3]
+end
 
-	vsz = parse(Float64, opt_JZ)
-	TB = front ? :T : :B
-	SN = front ? :S : :N
-	EW = front ? :E : :W
-	bak = CTRL.pocket_J[3]		# Save this because sideplot() calls parse_JZ with too few info to preserve it in case of need.
-	if (!notop)
-		opts_img = sideplot(plane=TB, vsize=abs(vsz))
-		image!(f1, compact=opts_img, t=opt_t)
-		if (coast !== nothing)
-			opt_Y = ((t = scan_opt(opts_img, "-Y")) != "") ? t : nothing
-			(coast == 1) ? coast!(shore=true, Y=opt_Y, Vd=1) : coast!(; Y=opt_Y, coast...)
+# -----------------------------------------------------------------------------------------------
+# Plot image `img` with the options created by `side_opts()`. `clip` is a (h1,h2, v1,v2) tuple with the fraction of the
+# cube's side (horizontal and vertical directions of the plane) to which the plot is restricted. Default is no clipping.
+function side_image!(img::wrapGrids, opts::String, opt_t::String, clip::NTuple{4,Float64}=(0.0,1.0,0.0,1.0), vsize::Float64=0.0)
+	do_clip = clip != (0.0,1.0,0.0,1.0)
+	bak_R, bak_lims = CTRL.pocket_R[1], copy(CTRL.limits)
+	opt_R = scan_opt(opts, "-R")					# This one may have a fake z range. See why in side_opts()
+	opts = replace(opts, " -R" * opt_R => "")
+	if (do_clip)
+		opts_clip = replace(opts, r" -D\S+" => "")	# Same plane, but this one is for the clipping path
+		lims = parse.(Float64, split(opt_R, '/'))
+		h, v = clip[1:2], clip[3:4]
+		if (GMTver < v"6.7.0" && !contains(opts, " -pz"))	# Here the plane's vertical axis is not stretched to -JZ
+			v = v .* (abs(vsize) / gmt("mapproject -W -R" * opt_R * CTRL.pocket_J[1]).data[2])
 		end
+		x, y = lims[1] .+ h .* (lims[2] - lims[1]), lims[3] .+ v .* (lims[4] - lims[3])
+		clip!([x[1] y[1]; x[2] y[1]; x[2] y[2]; x[1] y[2]; x[1] y[1]], R=opt_R, compact=opts_clip)
 	end
-	image!(f2, compact=sideplot(plane=SN, vsize=vsz), t=opt_t)
-	R = image!(f3, compact=sideplot(plane=EW, vsize=vsz), t=opt_t)
-	CTRL.pocket_J[3] = bak
-
-	if ((val = find_in_dict(d, [:hole :inset])[1]) !== nothing)			# If we have an inset (hole) request
-		(!isa(val, Tuple) || (!isa(val[1], Tuple) && 2 <= length(val) <= 3)) &&
-			error("The 'inset' option must be a tuple with the form ((img1,img2[,img3]), width=?, [depth=?])")
-		hole_width::Float64 = val[2]
-		hole_depth::Float64 = 0.0
-		(length(val) == 3) && (hole_depth = val[3]; (hole_depth > 1) && (hole_depth /= 100))
-		(hole_width > 1) && (hole_width /= 100)
-		(hole_width > 0.95) && (hole_width = 0.5)	# Must be a funny user
-		f1 = (length(val[1]) == 3) ? val[1][3] : mat2img(fill(UInt8(255), 4, 4, 3))
-
-		azim  = parse(Float64, split(opt_p, '/')[1])
-		width = parse(Float64, split(opt_J[2:end], '/')[1])
-		spliR = parse.(Float64,split(opt_R, '/'))
-		height = width * (spliR[4] - spliR[3]) / (spliR[2] - spliR[1])
-		hole_width, hole_depth = hole_width * width, hole_depth * height
-		xoff  = (width - hole_width) * cosd(azim -90)
-		td = (hole_depth > 0.0) ? "$hole_depth" : "0"		# Found that "/0.0" screws up
-		basemap!(R=opt_R, J="X$(hole_width)/"*td, JZ=opt_JZ, p=opt_p, X=xoff, B=:none, title=".") # Need that "." so -B0 plots no axes.
-		image!(f1, compact=sideplot(plane=:B, vsize=vsz), t=opt_t)
-		image!(val[1][1], compact=sideplot(plane=:N, vsize=vsz), t=opt_t)
-		R = image!(val[1][2], compact=sideplot(plane=:W, vsize=vsz), t=opt_t)
-	end
-	see && showfig(; d...)
+	R = image!((img.fname != "") ? img.fname : img.img, R=opt_R, compact=opts, t=opt_t)
+	do_clip && (R = clip!(C=true, R=opt_R))
+	CTRL.pocket_R[1], CTRL.limits[:] = bak_R, bak_lims
 	return R
 end
-cubeplot!(fname1::Union{GMTimage, String}, fname2::Union{GMTimage, String}="", fname3::Union{GMTimage, String}="";
-          back::Bool=false, notop::Bool=false, xlabel="", ylabel="", zlabel="", title="", show=false, kw...) =
-	cubeplot(fname1, fname2, fname3; back=back, notop=notop, xlabel=xlabel, ylabel=ylabel, zlabel=zlabel, title=title, first=false, show=show, kw...)
+
+# -----------------------------------------------------------------------------------------------
+# Get the view point (as a "azim/elev" string) of a cubeplot. Consumes the 'view' option in `d`.
+function cube_view(d::Dict{Symbol,Any})::String
+	opt_p::String = parse_p(d, "")[2]
+	(opt_p == "" || opt_p == " -p") && return "135/30"
+	(startswith(opt_p, " -pa") || startswith(opt_p, " -pd")) && return "217.5/30"	# The same as in parse_common_opts()
+	return opt_p[4:end]
+end
+
+# -----------------------------------------------------------------------------------------------
+# Find which of the (South|North, East|West) walls of a cube face the viewer, or the opposite ones if `back` is true.
+function cube_walls(azim::Float64, back::Bool)::Tuple{Symbol, Symbol}
+	north, east = cosd(azim) > 0, sind(azim) >= 0
+	return (north != back) ? :N : :S, (east != back) ? :E : :W
+end
 
 # -----------------------------------------------------------------------------------------------
 """
-    sideplot(; plane=:xz, vsize=8, depth=NaN, kw...)
+    sideplot(; plane=:xz, vsize=8, depth=NaN, xspan=(0.0,1.0), yspan=(0.0,1.0), zspan=(0.0,1.0), kw...)
 
-Lower level function, normaly only called by `cubeplot`, that plots an image on one side of a cube.
+Lower level function, normaly only called by `cubeplot`, that computes the options needed to plot an image on
+one side of a cube.
+
+- `plane`: One of `:W, :E, :S, :N, :B, :T`, or `:x, :y, :z` for a plane normal to that axis and located at `depth`.
+- `vsize`: The size of the *z* axis. Negative when z is positive down.
+- `depth`: The coordinate, along the plane's normal, where to put the plane.
+- `xspan`, `yspan`, `zspan`: Fraction (start, end) of the axes that is covered by the image. In *z* it counts from the bottom.
+
+The output must be used with `side_image!()` and not directly in `image!` because it includes a -R option.
 """
-function sideplot(; plane=:xz, vsize=8, depth=NaN, kw...)
-	# ...
-	# basemap(R="-3/3/-3/3", JZ=8, J=:linear, p=(135,30))
-	# image!("@maxresdefault.jpg", compact=GMT.sideplot(plane=:W))
-	d = KW(kw)
+sideplot(; plane=:xz, vsize=8, depth=NaN, xspan=(0.0,1.0), yspan=(0.0,1.0), zspan=(0.0,1.0), kw...) =
+	side_opts(Symbol(plane), Float64(vsize), Float64(depth), Float64.(xspan), Float64.(yspan), Float64.(zspan), KW(kw))
+
+function side_opts(plane::Symbol, vsize::Float64, depth::Float64=NaN, xspan::NTuple{2,Float64}=(0.0,1.0), yspan::NTuple{2,Float64}=(0.0,1.0),
+                   zspan::NTuple{2,Float64}=(0.0,1.0), d::Dict{Symbol,Any}=Dict{Symbol,Any}())::String
+	# basemap(R="-3/3/-3/3/0/1", JZ=8, J=:linear, p=(135,30))
+	# GMT.side_image!(GMT.cube_wrap("@maxresdefault.jpg"), GMT.sideplot(plane=:W), "0")
 	opt_R::String = (is_in_dict(d, [:R :limits :region]) !== nothing) ? parse_R(d, "")[2] : CTRL.pocket_R[1]
 	(opt_R == "") && error("Map limits not provided nor found in memory from a previous command.")
 	lims = (CTRL.limits != zeros(12)) ? CTRL.limits[7:12] : opt_R2num(opt_R)
@@ -743,32 +966,45 @@ function sideplot(; plane=:xz, vsize=8, depth=NaN, kw...)
 
 	t::Matrix{Float64} = gmt("mapproject -W " * opt_R * opt_J).data
 	W, H = t[1], t[2]
-	opt_X, opt_Y = "", ""
-	mi, len = (p == 'x') ? (lims[1], (lims[2] - lims[1])) : (p == 'y') ? (lims[3], (lims[4] - lims[3])) : (lims[5], (lims[6] - lims[5])) 
-	if (!isnan(depth))
-		a = azim - 180
-		rot = [cosd(a) sind(a); -sind(a) cosd(a)]
-		pct = (depth - mi) / len
-		if (p != 'z')
-			side, y_sign = (p == 'x') ? (W,1.0) : (H, 1.0)		# Later we'll deal with Z
-			t = [0 side * pct] * rot
-			if (p == 'x')  t[1], t[2] = t[2], -t[1]  end
-			opt_X = @sprintf(" -Xa%.4f", t[1])
-			opt_Y = @sprintf(" -Ya%.4f", t[2] * sind(elev) * y_sign)
-		else
-			opt_Y, opt_X = @sprintf(" -Ya%.4f", vsize * pct * cosd(elev)), ""
-		end
+	x0, _W = W * xspan[1], W * (xspan[2] - xspan[1])
+	y0, _H = H * yspan[1], H * (yspan[2] - yspan[1])
+	z0, _Z = zspan[1], zspan[2] - zspan[1]
+
+	if (p == 'z')
+		up = isnan(depth) ? 0.0 : (depth - lims[5]) / (lims[6] - lims[5])	# Height of this plane as a fraction of zsize
+		(zsize < 0 && !isnan(depth)) && (up = 1 - up)
+		(_p == "yx") && (up = 1.0)						# The top side, no matter if z is up or down
+		return @sprintf("%s -Dx%.12g/%.12g+w%.12g/%.12g -pz%.12g/%.12g -Ya%.4f", opt_R, x0, y0, _W, _H, azim, elev, abs(zsize) * up * cosd(elev))
 	end
-	_W, _H = (p == 'x') ? (H, zsize) : (p == 'y') ? (W, zsize) : (W, H)
-	@sprintf(" -Dg%.12g/%.12g+w%.12g/%.12g -p%c%.0f/%.0f %s %s", lims[1], lims[3], _W, _H, p, azim, elev, opt_X, opt_Y)
+
+	zsize = abs(zsize)			# From here on the sign is irrelevant because the image is always plotted upright
+	(p == 'x') && ((x0, _W) = (y0, _H))			# In the 'x' planes the horizontal axis is y
+	isnan(depth) && (depth = (p == 'x') ? lims[1] : lims[3])
+	if (GMTver >= v"6.7.0")
+		# Since GMT6.7 the level in -px|-py is a x|y coordinate and the plane's height (the map height) is stretched to -JZ.
+		# But GMT uses the x|y minimum as origin of the z axis and that moves the planes vertically when it is different
+		# from z_min. We don't need the true z limits here, so use a z range that starts at that same minimum.
+		lo = (p == 'x') ? lims[1] : lims[3]
+		return @sprintf(" -R%.12g/%.12g/%.12g/%.12g/%.12g/%.12g -Dx%.12g/%.12g+w%.12g/%.12g -p%c%.12g/%.12g/%.12g -JZ%.12g",
+		                lims[1], lims[2], lims[3], lims[4], lo, lo+1, x0, H*z0, _W, H*_Z, p, azim, elev, depth, zsize)
+	end
+	# In older versions we have to move the plane ourselves.
+	if (p == 'x')
+		side  = W * (depth - lims[1]) / (lims[2] - lims[1])
+		dx, dy = -side * cosd(azim), -side * sind(azim) * sind(elev)
+	else
+		side  = H * (depth - lims[3]) / (lims[4] - lims[3])
+		dx, dy = side * sind(azim), -side * cosd(azim) * sind(elev)
+	end
+	@sprintf("%s -Dx%.12g/%.12g+w%.12g/%.12g -p%c%.12g/%.12g -Xa%.4f -Ya%.4f", opt_R, x0, zsize*z0, _W, zsize*_Z, p, azim, elev, dx, dy)
 end
 
 # -----------------------------------------------------------------------------------------------
 """
-    cubeplot(G::GMTgrid; top=nothing, topshade=false, zdown::Bool=false, xlabel="", ylabel="", zlabel="", title="",
-             show=false, interp::Float64=0.0, kw...)
+    cubeplot(G::GMTgrid; top=nothing, topshade=false, zdown=false, xlabel="", ylabel="", zlabel="", title="",
+             show=false, interp=0.0, kw...)
 
-Make a 3D plot of a 3D GMTgrid (a cube) with a top view perspective from the 4rth quadrant (only one implemented).
+Make a 3D plot of a 3D GMTgrid (a cube) with a top view perspective. The view point is selected with the `view` option.
 There are several options to control the painting of the cube walls but off course not all possibilities are covered.
 For ultimate control, users can create the side wall images separately and feed them to the cubeplot method that
 accepts only images as input. 
@@ -781,11 +1017,10 @@ accepts only images as input.
   this option is either: `colorbar=true` or `colorbar=(C, "xlabel=Blabla1"[, "ylabel=Blabla2"])`. Attention that when
   the labels request are passed, thy MUST conform with the `xlabel=...` and `ylabel=...` prefix part.
 
-- `inset`: Add an inset to the figure. This inset takes the form of a _hole_ located in the lower right corner of
-  the cube in which its inner walls are painted with partial vertical slices of the cube. The `inset` option
-  may be passed as a two elements array or tuple where first element is the starting longitude (end is cube's easternmost
-  coordinate) and second the ending latitude (start is southernmost lat): an alternative syntax is to use
-  `inset=(lon=?, lat=?)`.
+- `inset`: Add an inset to the figure. This inset takes the form of a _hole_ located in the cube's vertical edge that is
+  closest to the viewer (the SE one in the default view) in which its inner walls are painted with partial vertical slices
+  of the cube. The `inset` option may be passed as a two elements array or tuple with the longitude and latitude of the
+  hole's inner corner. The hole extends from there to the closest edge. An alternative syntax is to use `inset=(lon=?, lat=?)`.
 
 - `interp`: When the cube layers are not equi-distant, the vertical side walls are not regular gris. This option,
   that is called by default, takes care of obtaining a regular grid by linear interpolation along the columns.
@@ -801,12 +1036,19 @@ accepts only images as input.
   a GMTimage is passed we plot it directly (grids are converted to images using default colormaps or one passed via `topcmap`).
   The default is to use the cube's first slice as the top wall.
 
-- `topshade`: Only used when the `top` option was used to pass a GMTgrid (or the name of one). When `true`, the top wall
+- `topshade`: When `true`, and the `top` option was used to pass a GMTgrid (or the name of one), the top wall
   image is created with the cube's first slice and a shaded effect computed with `grdgradient` on the `top` grid
   (normally a topography grid). This creates a nice effect that shows both the cube's first layer and the topography where it lies. 
-  Optionally, the `topshade` option may be used with a `grdgradient` grid computed with any other grid.
+  Optionally, `topshade` may be a grid (or the name of one) computed with `grdgradient` from any other grid. That grid must
+  cover the horizontal limits of the plot and is used directly as the shading effect. In this case the `top` option is not needed.
 
-- `topcmap`: An alternative colormap for the top wall. Default is the same as the `turbo` computed with cube `G` itself.
+- `topcmap`: An alternative colormap for the top wall. It can be a colormap name, a CPT file name or a GMTcpt. When the top
+  wall shows a slice of the cube (that includes the `topshade` case) the default is the colormap used in the other walls, and
+  a colormap name is stretched to the data range of cube `G`. When it shows the `top` grid the default is `topo`.
+  Ignored if `top` is a GMTimage.
+
+- `view`: The view point as `(azimuth, elevation)`. Default is `(135,30)`. Any azimuth is accepted and the vertical slices
+  shown are those of the two walls that face the viewer.
 
 - `xlabel, ylabel, zlabel, title`: Optional axes labels and title. Each one of these must be a string.
 
@@ -818,12 +1060,16 @@ accepts only images as input.
 ### Example:
 ```julia
 C = xyzw2cube("USTClitho2.0.wrst.sea_level.txt");
-cubeplot(C, top="@earth_relief", inset=(lon=110,y=40), topshade=true, zdown=true, title="Vp model",
+cubeplot(C, top="@earth_relief", inset=(lon=110,lat=40), topshade=true, zdown=true, title="Vp model",
          colorbar=("xlabel=P-wave velocity","ylabel=km/s"), show=true)
 ```
 """
-function cubeplot(G::GMTgrid; top=nothing, topshade=false, zdown::Bool=false, xlabel="", ylabel="", zlabel="", title="",
-                  show=false, interp::Float64=0.0, first=true, coast=nothing, kw...)
+cubeplot(G::GMTgrid; first=true, kw...) = cubeplot_grid(cube_wrap(G), first == 1, KW(kw))
+cubeplot!(G::GMTgrid; kw...) = cubeplot_grid(cube_wrap(G), false, KW(kw))
+
+# Creates the images of the walls and let cubeplot_images() plot them. The options not consumed here are passed to it in `d`
+function cubeplot_grid(w::wrapGrids, first::Bool, d::Dict{Symbol,Any})
+	G = w.grd
 	(size(G,3) < 2) && error("First input must be a 3D grid.")
 
 	if (G.registration == 1)
@@ -834,100 +1080,115 @@ function cubeplot(G::GMTgrid; top=nothing, topshade=false, zdown::Bool=false, xl
 		G.registration = 0
 	end
 
-	d = KW(kw)
-	if ((opt_R = parse_R(d, "", O=false)[2]) != "")
-		x_min, x_max, y_min, y_max, = opt_R2num(opt_R)
-	else
-		x_min, x_max, y_min, y_max = G.range[1], G.range[2], G.range[3], G.range[4]
-	end
-	zsize = ((opt_JZ = parse_JZ(d, "")[2]) != "") ? parse(Float64, opt_JZ[5:end]) : 6.0
+	subregion = (opt_R::String = parse_R(d, "", O=false)[2]) != ""
+	lims::NTuple{4,Float64} = subregion ? Tuple(opt_R2num(opt_R)[1:4]) : Tuple(G.range[1:4])
+	x_min, x_max, y_min, y_max = lims
+	zdown = cube_bool(d, :zdown)
+	interp::Float64 = pop!(d, :interp, 0.0)
+	zsize::Float64 = ((opt_JZ::String = parse_JZ(d, "")[2]) != "") ? parse(Float64, opt_JZ[5:end]) : 6.0
 	(zdown && zsize > 0) && (zsize *= -1)			# This way we can use a negative size directly or use the zdown opt
-	((C    = find_in_dict(d, CPTaliases)[1]) === nothing) && (C = makecpt(G.range[5],G.range[6]))
-	((Ctop = find_in_dict(d, [:topcmap])[1]) === nothing) && (Ctop = C)
-	showcpt, cbar_label = false, ""
-	if ((val = find_in_dict(d, [:colorbar])[1]) !== nothing)
-		showcpt = true
-		(isa(val, String) || isa(val, Tuple)) ? (cbar_label = val) : (!isa(val, Integer) &&
-			error("The 'colorbar' option must be a string or a tuple with two strings."))
-	end
-
-	# See about the inset option
-	inset::Vector{Float64}=Float64[]
-	if ((val = find_in_dict(d, [:inset])[1]) !== nothing)
-		(isa(val, VecOrMat) || isa(val, Tuple)) && (inset = [val[1], val[2]])
-		if (isa(val, NamedTuple))
-			ks::Tuple{Symbol, Symbol} = keys(val)
-			(:lon in ks) ? append!(inset, val[:lon]) : ((:x in ks) ? append!(inset, val[:x]) : nothing)
-			(:lat in ks) ? append!(inset, val[:lat]) : ((:y in ks) ? append!(inset, val[:y]) : nothing)
-			(length(inset) != 2) && error("The 'inset' option must have to elements. The lon and lat limits of the inset.")
-		end
-		inset[1] < x_min && error("Inset starting longitude must be >= $x_min")
-		inset[2] < y_min && error("Inset ending latitude must be >= $y_min")
-	end
-
-	# Decide what to put at the top of the pile
-	if (isa(top, String) || isa(top, GMTgrid))
-		R = (x_min,x_max,y_min,y_max)
-		Gt = (isa(top, String)) ? ((top[1] == '@') ? grdcut(top, R=R, J="Q15") : gmtread(top, R=R)) : crop(top, R=R)
-		if (topshade == 1)
-			It = grdimage(grdsample(slicecube(G,1), R=Gt), A=true, B=:none, C=C, shade=grdgradient(Gt,A=-45,N=:t), layout="BRP")
-			topshade = false
-		else
-			It = grdimage(Gt, A=true, B=:none, C=:topo, shade=true, layout="BRP")
-		end
-	elseif (isa(top, GMTimage))
-		It = crop(top, region=(x_min,x_max,y_min,y_max))
-	else
-		_opt_R = (opt_R != "") ? opt_R[4:end] : nothing
-		It = grdimage(slicecube(G, zdown ? 1 : size(G,3)), A=true, B=:none, layout="BRP", C=C, R=_opt_R)	# Use first or last slice at top.
-	end
-	(topshade == 1) && @warn("Ignoring the 'topshade' option since no 'top' grid was passed in.")
-
-	x_lims = (opt_R != "") ? [x_min, x_max] : Float64[]			# Empty if using the grid's full range
-	y_lims = (opt_R != "") ? [y_min, y_max] : Float64[]
-	Gs = interp_vslice(squeeze(slicecube(G, y_min, axis="y", x=x_lims)), inc=interp)	# The South wall
-	!zdown && (Gs.z = (Gs.layout[2] == 'R') ? fliplr(Gs.z) : flipud(Gs.z))				# UD flip South wall if zdown is false
-	Is = grdimage(Gs, A=true, B=:none, layout="BRP", C=C)
-	Ge = interp_vslice(squeeze(slicecube(G, x_max, axis="x", y=y_lims)), inc=interp)	# The East wall
-	!zdown && (Ge.z = (Ge.layout[2] == 'R') ? fliplr(Ge.z) : flipud(Ge.z))				# UD flip East wall if zdown is false
-	Ie = grdimage(Ge, A=true, B=:none, layout="BRP", C=C)
-	isempty(x_lims) && (x_lims = [G.range[1], G.range[2]])								# While at it, set the figure x|y_lims 
-	isempty(y_lims) && (y_lims = [G.range[3], G.range[4]])
+	C = cube_cpt(find_in_dict(d, CPTaliases)[1], G.range[5], G.range[6])
 
 	# This is to know if plot a colorbar with optional labels
-	opt_cbar = nothing
-	if (showcpt)
-		if     (cbar_label == "")        opt_cbar = C
-		elseif (isa(cbar_label, String)) opt_cbar = (C, cbar_label)
-		elseif (isa(cbar_label, Tuple) && isa(cbar_label[1], String)) opt_cbar = (C, cbar_label...)
-		end
-		isa(cbar_label, String) && cbar_label != "" && !(startswith(cbar_label, "xlabel=") || startswith(cbar_label, "ylabel=")) &&
+	if ((val = find_in_dict(d, [:colorbar])[1]) !== nothing && val != false)
+		!isa(val, Union{Integer, String, Tuple}) && error("The 'colorbar' option must be a string or a tuple with two strings.")
+		labels = isa(val, String) ? [val] : isa(val, Tuple) ? String[s for s in val if isa(s, String)] : String[]
+		filter!(!isempty, labels)
+		!all(s -> startswith(s, "xlabel=") || startswith(s, "ylabel="), labels) &&
 			error("The labels in 'colorbar' option must start with 'xlabel=...' or 'ylabel=...'.")
-		isa(cbar_label, Tuple) && !((startswith(cbar_label[1], "xlabel=") || startswith(cbar_label[1], "ylabel=")) &&
-			(startswith(cbar_label[2], "xlabel=") || startswith(cbar_label[2], "ylabel="))) &&
-			@warn("colorbar labels MUST start with a `xlabel=` and/or `ylabel=` prefix.")
+		d[:C] = isempty(labels) ? C : (C, labels...)
 	end
 
-	if (!isempty(inset))
-		Gs = interp_vslice(squeeze(slicecube(G, inset[2], x=[inset[1] x_max], axis="y")), inc=interp)	# inset South wall
-		!zdown && (Gs.z = (Gs.layout[2] == 'R') ? fliplr(Gs.z) : flipud(Gs.z))				# UD flip South wall if zdown is false
-		Ge = interp_vslice(squeeze(slicecube(G, inset[1], y=[y_min inset[2]], axis="x")), inc=interp)	# inset East wall
-		!zdown && (Ge.z = (Ge.layout[2] == 'R') ? fliplr(Ge.z) : flipud(Ge.z))				# UD flip East wall if zdown is false
-		pct_x = (x_max - inset[1]) / (x_max - x_min)
-		pct_y = (inset[2] - y_min) / (y_max - y_min)
-		gmt_restart()				# To remove "rememberings" left by the grdimage calls (they make annotations on West side??)
-		cubeplot(It, Is, Ie, R=@sprintf("%.12g/%.12g/%.12g/%.12g/%.12g/%.12g", x_lims..., y_lims..., G.range[7], G.range[8]),
-		         hole=((grdimage(Gs, A=true, B=:none, layout="BRP", C=C), grdimage(Ge, A=true, B=:none, layout="BRP", C=C)), pct_x, pct_y), zsize=zsize, xlabel=xlabel, ylabel=ylabel, zlabel=zlabel, title=title, C=opt_cbar, first=first, show=show; d...)
-	else
-		gmt_restart()
-		cubeplot(It, Is, Ie, R=@sprintf("%.12g/%.12g/%.12g/%.12g/%.12g/%.12g", x_lims..., y_lims..., G.range[7], G.range[8]),
-		         zsize=zsize, xlabel=xlabel, ylabel=ylabel, zlabel=zlabel, title=title, C=opt_cbar, first=first, coast=coast, show=show; d...)
+	# Find which walls are visible from this view point. d[:p] is put back because cubeplot_images() needs it too.
+	opt_p = cube_view(d);		d[:p] = opt_p
+	azim  = parse(Float64, split(opt_p, '/')[1])
+	SN, EW = cube_walls(azim, get(d, :back, false) == 1)
+
+	It = cube_top(w, d, C, lims, subregion, zdown)			# The top wall
+	x_lims = subregion ? [x_min, x_max] : Float64[]			# Empty if using the grid's full range
+	y_lims = subregion ? [y_min, y_max] : Float64[]
+	Is = cube_side(w, (SN == :S) ? y_min : y_max, "y", x_lims, interp, zdown, C)	# The South (or North) wall
+	Ie = cube_side(w, (EW == :E) ? x_max : x_min, "x", y_lims, interp, zdown, C)	# The East (or West) wall
+
+	# See about the inset option. The hole goes from the inset point to the vertical edge closest to the viewer
+	if ((val = find_in_dict(d, [:inset])[1]) !== nothing)
+		inset = cube_inset(val)
+		!(x_min < inset[1] < x_max) && error("Inset longitude must be > $x_min and < $x_max")
+		!(y_min < inset[2] < y_max) && error("Inset latitude must be > $y_min and < $y_max")
+		SN, EW = cube_walls(azim, false)
+		x_hole = (EW == :E) ? [inset[1], x_max] : [x_min, inset[1]]
+		y_hole = (SN == :S) ? [y_min, inset[2]] : [inset[2], y_max]
+		Iy = cube_side(w, inset[2], "y", x_hole, interp, zdown, C)	# inset wall normal to y
+		Ix = cube_side(w, inset[1], "x", y_hole, interp, zdown, C)	# inset wall normal to x
+		d[:hole] = ((Iy, Ix), (x_hole[2] - x_hole[1]) / (x_max - x_min), (y_hole[2] - y_hole[1]) / (y_max - y_min))
 	end
+
+	gmt_restart()				# To remove "rememberings" left by the grdimage calls (they make annotations on West side??)
+	d[:R] = @sprintf("%.12g/%.12g/%.12g/%.12g/%.12g/%.12g", x_min, x_max, y_min, y_max, G.range[7], G.range[8])
+	d[:zsize] = zsize
+	cubeplot_images(cube_wrap(It), cube_wrap(Is), cube_wrap(Ie), first, d)
 end
-cubeplot!(G::GMTgrid; top=nothing, topshade=false, zdown::Bool=false, xlabel="", ylabel="", zlabel="", title="",
-          interp::Float64=0.0, show=false, coast=nothing, kw...) =
-	cubeplot(G; top=top, topshade=topshade, zdown=zdown, xlabel=xlabel, ylabel=ylabel, zlabel=zlabel, title=title,
-	         interp=interp, first=false, coast=coast, show=show, kw...)
+
+# -------------------------------------------------------------------------------------------------
+# The inset point given as a two elements array or tuple, or as a NamedTuple with members (lon|x, lat|y)
+function cube_inset(val)::NTuple{2,Float64}
+	if (isa(val, NamedTuple))
+		x, y = get(val, :lon, get(val, :x, nothing)), get(val, :lat, get(val, :y, nothing))
+		(x === nothing || y === nothing) && error("The 'inset' option must have two elements. The lon and lat limits of the inset.")
+		return x, y
+	end
+	(!isa(val, Union{VecOrMat, Tuple}) || length(val) != 2) && error("The 'inset' option must have two elements. The lon and lat limits of the inset.")
+	return val[1], val[2]
+end
+
+# -------------------------------------------------------------------------------------------------
+# Create the image of a vertical wall (or part of it, if `lims` is not empty) of cube `G` at position `pos` of `axis`.
+function cube_side(w::wrapGrids, pos::Float64, axis::String, lims::Vector{Float64}, inc::Float64, zdown::Bool, C::GMTcpt)::GMTimage
+	S = (axis == "y") ? slicecube(w.grd, pos, axis="y", x=lims) : slicecube(w.grd, pos, axis="x", y=lims)
+	Gs = interp_vslice(squeeze(S), inc=inc)
+	!zdown && (Gs.z = (Gs.layout[2] == 'R') ? fliplr(Gs.z) : flipud(Gs.z))		# UD flip this wall if zdown is false
+	return grdimage(Gs, A=true, B=:none, layout="BRP", C=C)
+end
+
+# -------------------------------------------------------------------------------------------------
+# Get the grid in `w`, that can be a grid or its name, cropped to `lims`
+function cube_getgrid(w::wrapGrids, lims::NTuple{4,Float64})::GMTgrid
+	(w.fname == "") && return crop(w.grd, R=lims)[1]
+	return (w.fname[1] == '@') ? grdcut(w.fname, R=lims, J="Q15") : gmtread(w.fname, R=lims)
+end
+
+# -------------------------------------------------------------------------------------------------
+# Create the image of the top wall of cube `G`. `C` is the colormap of the cube. `lims` are the horizontal limits and
+# `subregion` tells if they came from -R. Consumes the 'top', 'topshade' & 'topcmap' options in `d`.
+function cube_top(w::wrapGrids, d::Dict{Symbol,Any}, C::GMTcpt, lims::NTuple{4,Float64}, subregion::Bool, zdown::Bool)::GMTimage
+	G, top = w.grd, cube_wrap(pop!(d, :top, nothing))
+	cmap, val = pop!(d, :topcmap, nothing), pop!(d, :topshade, false)
+	shade    = cube_wrap(isa(val, Integer) ? nothing : val)		# The intensities, when they were given
+	do_shade = val == 1 || !cube_isempty(shade)
+
+	if (!isempty(top.img))
+		do_shade && @warn("Ignoring the 'topshade' option since 'top' is already an image.")
+		(cmap !== nothing) && @warn("Ignoring the 'topcmap' option since 'top' is already an image.")
+		return crop(top.img, region=lims)[1]
+	end
+
+	got_grid = !cube_isempty(top)
+	(got_grid && !do_shade) &&
+		return grdimage(cube_getgrid(top, lims), A=true, B=:none, C=(cmap === nothing) ? :topo : cmap, shade=true, layout="BRP")
+
+	# From here on the colors are those of a cube slice.
+	Ctop = (cmap === nothing) ? C : cube_cpt(cmap, G.range[5], G.range[6])
+	k_slice = (zdown || got_grid) ? 1 : size(G,3)			# Use first or last slice at top.
+	if (do_shade && (got_grid || !cube_isempty(shade)))
+		Gi = !cube_isempty(shade) ? cube_getgrid(shade, lims) : grdgradient(cube_getgrid(top, lims), A=-45, N=:t)
+		(Gi.range[1] - lims[1] > Gi.inc[1] || lims[2] - Gi.range[2] > Gi.inc[1] || Gi.range[3] - lims[3] > Gi.inc[2] ||
+			lims[4] - Gi.range[4] > Gi.inc[2]) && error("The grid used to shade the top wall does not cover the cube's horizontal limits.")
+		# The '+c' clips the interpolation overshoots, which would otherwise fall out of the colormap's range
+		return grdimage(grdsample(slicecube(G, k_slice), R=Gi, n="c+c"), A=true, B=:none, C=Ctop, shade=Gi, layout="BRP")
+	end
+	do_shade && @warn("Ignoring the 'topshade' option since no 'top' grid was passed in.")
+	return grdimage(slicecube(G, k_slice), A=true, B=:none, layout="BRP", C=Ctop, R=subregion ? lims : nothing)
+end
 
 # From https://stackoverflow.com/questions/54879412/get-the-mapping-from-each-element-of-input-to-the-bin-of-the-histogram-in-julia
 # get the second output as in Matlab's histc
@@ -944,7 +1205,8 @@ from a cube vertical slice where not uncomonly the resulting grid is not regular
   Otherwise, but still in the == 0.0 case, the grid interpolated with a pace equal to the minimum `G.y` spacing.
   A `inc > 0.0` means the grid is interpolated at that increment.
 """
-function interp_vslice(G::GMTgrid; inc=0.0)
+interp_vslice(G::GMTgrid; inc=0.0) = interp_vslice(G, Float64(inc))
+function interp_vslice(G::GMTgrid, inc::Float64)::GMTgrid
 	# Do a linear interpolation along the "columns" (y coordinates) of the G grid
 	y = G.y
 	diff_y = diff(y)

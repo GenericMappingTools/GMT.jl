@@ -1553,7 +1553,7 @@ abstract type AbstractGeomFieldDefn end		# needs to have a `ptr::GDALGeomFieldDe
 			(prj == "" && G_I.epsg != 0)  && (prj = epsg2proj(G_I.epsg))
 		elseif (wkt)
 			(G_I.wkt != "") && (prj = G_I.wkt)
-			(prj == "" && G_I.proj4 != "") && (prj = proj2wkt(G_I.proj4))
+			(prj == "" && G_I.proj4 != "" && G_I.proj4 != "+xy") && (prj = proj2wkt(G_I.proj4))
 			(prj == "" && G_I.epsg  != 0)  && (prj = epsg2wkt(G_I.epsg))
 		elseif (epsg)
 			(G_I.epsg != 0) && (_prj = G_I.epsg)
