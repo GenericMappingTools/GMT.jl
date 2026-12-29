@@ -1,5 +1,10 @@
 cube = gdaltranslate("cube.nc");
 
+let U = mat2grid(ones(Float32,11,11), 0.:10, 0.:10), V = mat2grid(zeros(Float32,11,11), 0.:10, 0.:10)
+	D = streamlines(U, V, [2., 3], 5.)			# A constant 'sy'
+	@test !isempty(D) && all(d -> all(d[:,2] .≈ 5), D)
+	@test !isempty(streamlines(U, V, mat2ds([2. 5; 3 6])))
+end
 slicecube(cube, 2.5);
 slicecube(cube, 2.5, axis="y");
 slicecube(cube, 2.5, axis="x");
