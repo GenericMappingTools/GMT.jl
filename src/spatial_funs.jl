@@ -45,7 +45,7 @@ function polygonlevels(D::Vector{<:GMTdataset}, user_ids::VecOrMat{<:AbstractStr
 	DT = eltype(vals);
 	!(DT in (Float64, Float32, Int)) && (DT != Union{Missing, Float64} && DT != Union{Missing, Float32} && DT != Union{Missing, Int}) && @warn("Probable error in data type ($DT)")
 	inds, _vals = ismissing.(vals), collect(skipmissing(vals))
-	any(inds) && (user_ids = isa(user_ids, Matrix) ? user_ids[:,.!inds] : user_ids[.!inds])
+	any(inds) && (user_ids = isa(user_ids, Matrix) ? user_ids[.!inds,:] : user_ids[.!inds])
 	polygonlevels(D, user_ids, _vals; kw...)
 end
 function polygonlevels(D::Vector{<:GMTdataset}, user_ids::Vector{<:AbstractString}, vals::Vector{<:Real}; kw...)::Vector{Float64}
