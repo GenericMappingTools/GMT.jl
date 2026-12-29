@@ -48,7 +48,7 @@ function isoutlier(x::AbstractVector{<:Real}; critic=3.0, method::Symbol=:median
 		!(isa(threshold, VecOrMat{<:Real}) || isa(threshold, Real)) &&
 			throw(ArgumentError("Threshold: $threshold must be a scalar or a 2 elements array."))
 		if (isa(threshold, VecOrMat{<:Real}))
-			@assert !(length(threshold) == 2 && threshold[1] >= 0.0 && threshold[2] <= 100) "Threshold must be a 2 elements array in the [0 100] interval"
+			@assert (length(threshold) == 2 && threshold[1] >= 0.0 && threshold[2] <= 100) "Threshold must be a 2 elements array in the [0 100] interval"
 			_thresh = [Float64(threshold[1])/100, Float64(threshold[2])/100]	# Make it [0 1]
 		else
 			@assert threshold > 0.0 && threshold < 100 "When threshold is a scalar, it must be in the ]0 100[ interval."
