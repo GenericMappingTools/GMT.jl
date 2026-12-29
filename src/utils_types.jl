@@ -2134,7 +2134,7 @@ function burn_alpha!(img::GMTimage{<:UInt8, 3}, alpha::AbstractMatrix{UInt8}; bg
 
 	bg_r, bg_g, bg_b = 255.0, 255.0, 255.0		# Background color
 	if (isa(bg, Symbol) || isa(bg, String))
-		rgb = [0.0, 0.0, 0.0]
+		rgb = [0.0, 0.0, 0.0, 0.0]		# Must have 4 elements. GMT writes the transparency in the last one
 		(gmt_getrgb(G_API[], string(bg), rgb) != 0) && return nothing		# A GMT error was printed already
 		bg_r, bg_g, bg_b = rgb[1]*255, rgb[2]*255, rgb[3]*255
 	elseif isa(bg, Tuple)

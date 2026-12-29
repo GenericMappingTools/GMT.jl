@@ -415,15 +415,22 @@ function GMT_Put_Strings(API::Ptr{Cvoid}, family::Integer, object::Ptr{Cvoid}, t
 	ccall((:GMT_Put_Strings, libgmt), Cint, (Cstring, UInt32, Cstring, Ptr{Ptr{UInt8}}), API, family, object, txt)
 end
 
-function gmt_get_rgb_from_z(API::Ptr{Cvoid}, P::Ptr{GMT_PALETTE}, value, rgb)
+# GMT colors are double[4] (r,g,b,transparency). With a shorter vector the C lib writes over the next Julia object
+# and that makes Julia crash later, when the garbage collector finds it.
+check_rgb4(rgb::Vector{Float64}) = (length(rgb) < 4) && error("The 'rgb' vector must have 4 elements")
+
+function gmt_get_rgb_from_z(API::Ptr{Cvoid}, P::Ptr{GMT_PALETTE}, value, rgb::Vector{Float64})
+	check_rgb4(rgb)
 	ccall((:gmt_get_rgb_from_z, libgmt), Cint, (Cstring, Ptr{Cvoid}, Cdouble, Ptr{Cdouble}), GMT_Get_Ctrl(API), P, value, rgb)
 end
 
 function gmt_illuminate(API::Ptr{Cvoid}, intensity, rgb::Vector{Float64})
+	check_rgb4(rgb)
 	ccall((:gmt_illuminate, libgmt), Cvoid, (Cstring, Cdouble, Ptr{Cdouble}), GMT_Get_Ctrl(API), intensity, rgb)
 end
 
 function gmt_getrgb(API::Ptr{Cvoid}, colorname::String, rgb::Vector{Float64})
+	check_rgb4(rgb)
 	ccall((:gmt_getrgb, libgmt), Cuchar, (Cstring, Ptr{UInt8}, Ptr{Cdouble}), GMT_Get_Ctrl(API), colorname, rgb)
 end
 
