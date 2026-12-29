@@ -2079,17 +2079,20 @@ function piechart(x::VecOrMat; first::Bool=true, kw...)
 	one_not_exploded ? (Dv = ds2ds(mat2ds(data), fill=fill[non_exploded])) : (d[:ms] = 0)
 
 	# ------------ If no lables wanted we just plot the wedges and return
-	(labelstyle == "none") && return common_plot_xyz("", Dv, "plot", !first, false, d)
+	(labelstyle == "none") && return common_plot_xyz("", Dv, "plot", first, false, d)
 
 	fs = font(d, [:font])						# See if we have a font (size & others) specification	
 	fs = (fs != "") ? fs : string(round(ms / (2.54/72) / 30, digits=1))	# Use a font size that is ~30 smaler than pie diameter
 
 	do_show = ((val = find_in_dict(d, [:show])[1]) !== nothing && val != 0)
-	one_not_exploded ? common_plot_xyz("", Dv, "plot", !first, false, d) : common_plot_xyz("", [0 0 0 0], "plot", !first, false, d)
+	fmt::String = arg2str(find_in_dict(d, [:fmt])[1])			# These two can only be used in last plot command
+	figname::String = arg2str(find_in_dict(d, [:savefig :figname :name])[1])
+	one_not_exploded ? common_plot_xyz("", Dv, "plot", first, false, d) : common_plot_xyz("", [0 0 0 0], "plot", first, false, d)
 
 	# Compute the h-v scales
-	sc_x = (CTRL.limits[2]-CTRL.limits[1]) / CTRL.figsize[1]
-	sc_y = CTRL.figsize[2] != 0.0 ? (CTRL.limits[4]-CTRL.limits[3]) / CTRL.figsize[2] : sc_x
+	# The region is the one set above. CTRL.limits[1:4] may still have the limits of a previous plot.
+	sc_x = 4ms / CTRL.figsize[1]
+	sc_y = CTRL.figsize[2] != 0.0 ? 4ms / CTRL.figsize[2] : sc_x
 
 	# If some slices are to be "exploded"
 	explode_off = ms * 0.04				# The offset of exploded slices (4% of the pie diameter)
@@ -2100,7 +2103,7 @@ function piechart(x::VecOrMat; first::Bool=true, kw...)
 		end
 		Dv = ds2ds(mat2ds(data_explode), fill=fill[explode])
 		d[:marker], d[:ms] = "wedge", ms-explode_off/2
-		common_plot_xyz("", Dv, "plot", true, false, d)
+		common_plot_xyz("", Dv, "plot", false, false, d)
 	end
 
 	#  Get the text positions
@@ -2118,7 +2121,10 @@ function piechart(x::VecOrMat; first::Bool=true, kw...)
 
 	justs = pick_justify(mid_angs)				# Get the text box justifications
 
-	text!(mat2ds(txt_pts, text=justs .* " " .* str), F="+f"*fs*"+j", show=do_show)
+	d = Dict{Symbol,Any}(:F => "+f"*fs*"+j", :show => do_show)
+	(fmt != "") && (d[:fmt] = fmt)
+	(figname != "") && (d[:savefig] = figname)
+	text!(mat2ds(txt_pts, text=justs .* " " .* str); d...)
 end
 
 # ------------------------------------------------------------------------------------------------------
