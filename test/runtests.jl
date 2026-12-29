@@ -62,6 +62,7 @@ using InteractiveUtils
 	include("test_mgd77.jl")
 	println("	CUBES")
 	include("test_cube.jl")
+	include("test_stubs.jl")
 
 	println("	WMS")
 	try

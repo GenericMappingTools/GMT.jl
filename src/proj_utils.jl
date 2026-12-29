@@ -327,13 +327,14 @@ function buffergeo(D::Vector{<:GMTdataset}; width=0, unit=:m, np=120, flatstart=
 	return (length(_D) == 1) ? _D[1] : _D		# Drop the damn Vector singletons
 end
 
-function buffergeo(line::Matrix{<:Real}; width=0, unit=:m, np=120, flatstart=false, flatend=false, proj::String="", epsg::Integer=0, tol=-1.0)
+buffergeo(line::Matrix{<:Real}; width=0, unit=:m, np=120, flatstart=false, flatend=false, proj::String="", epsg::Integer=0, tol=-1.0) =
+	_buffergeo(asmat64(line), Float64(width * unit_factor(unit)), Int(np), proj, Int(epsg), Float64(tol))
+function _buffergeo(line::Matrix{Float64}, width::Float64, np::Int, proj::String, epsg::Int, tol::Float64)
 	# This function can be a bit optimized with a clever choice of which points to compute on the circle.
 	# Points close to the segment axis are ofc nover needed.
 	(width == 0) && error("Must provide the buffer width. Obvious, not?")
 	dist, azim, = invgeod(line[1:end-1, :], line[2:end, :], proj=proj, epsg=epsg)	# distances and azimuths between the polyline vertices
 	#(line[1, 1:2] == line[end, 1:2]) && (flatstart = flatend = false)		# Polygons can't have start/end flat edges
-	width *= unit_factor(unit)
 	n_seg = length(azim)
 	
 	# --------------------- When 'line' is actually a single point -------------------------------------------- 
@@ -456,13 +457,14 @@ function geodesic(D::GMTdataset; step=0.0, unit=:m, np=0, proj::String="", epsg:
 	       epsg=epsg, longest=longest))
 end
 
-function geodesic(line::Matrix{<:Real}; step=0.0, unit=:m, np=0, proj::String="", epsg::Integer=0, longest::Bool=false)
+geodesic(line::Matrix{<:Real}; step=0.0, unit=:m, np=0, proj::String="", epsg::Integer=0, longest::Bool=false) =
+	_geodesic(asmat64(line), Float64(step * unit_factor(unit)), Int(np), proj, Int(epsg), longest)
+function _geodesic(line::Matrix{Float64}, step::Float64, np::Int, proj::String, epsg::Int, longest::Bool)
 	(!longest && step == 0 && np == 0) && error("For 'longest' must provide either a 'step' or a 'np' (number of points).")
 	(size(line, 1) == 1) && error("Lines cannot have a single point.")
 	(np > 0 && size(line, 1) != 2) && error("Number of intermediate points cannot be used with polylines.")
-	step *= unit_factor(unit)
 	
-	longest && return geodesic_long(line[1,:], line[end,:]; step=step, np=np, proj=proj, epsg=epsg)
+	longest && return geodesic_long(line[1,:], line[end,:], step, np, proj, epsg)
 
 	dist, azim, = invgeod(line[1:end-1, :], line[2:end, :], proj=proj, epsg=epsg)	# dist and azims between the polyline vertices
 
@@ -484,7 +486,7 @@ end
 const orthodrome = geodesic
 
 # -------------------------------------------------------------------------------------------------
-function geodesic_long(lonlat1::VMr, lonlat2::VMr; step=0.0, np=180, proj::String="", epsg::Integer=0)
+function geodesic_long(lonlat1::Vector{Float64}, lonlat2::Vector{Float64}, step::Float64, np::Int, proj::String, epsg::Int)
 	# Compute the long way round, complementary of the shortest path between A & B. See GMT forum discussion
 	# https://forum.generic-mapping-tools.org/t/oblique-mercator-for-straight-line-between-points-as-maps-equator
 
@@ -521,7 +523,7 @@ function geodesic_long(lonlat1::VMr, lonlat2::VMr; step=0.0, np=180, proj::Strin
 	az = (dt < d0) ? az + (d0 / dd) * daz : az - (d0 / dd) * daz
 
 	d = geod(lonlat1, az, dtot-distAB)[1]				# First estimate of the arrival point
-	D = gmt("mapproject -G$(d[1])/$(d[2])", (isa(lonlat2, Vector{<:Real})) ? reshape(lonlat2, 1, :) : lonlat2)	# Distance between estimation and true point
+	D = gmt("mapproject -G$(d[1])/$(d[2])", reshape(lonlat2, 1, :))	# Distance between estimation and true point
 	total_len = dtot - distAB - D[end]					# Correct 'dtot' that was estimated in excess.
 	p,a = geod(lonlat1, az, linspace(0,total_len,np))	# Possibly because the path is slightly hellicoidal.
 	prj = (proj != "" && (contains(proj,"=lon") || contains(proj,"=lat"))) ? proj : prj4WGS84

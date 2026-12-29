@@ -9,9 +9,8 @@ As an alternative to the above, provide a `makecpt` type `range` numeric vector 
 If none of these are provided a default `CPT = makecpt(range=(0,255,1))` will be used.
 """
 cpt4dcw(codes::String, vals::Vector{<:Real}; kwargs...) = cpt4dcw(split(codes,","), vals; kwargs...)
-function cpt4dcw(codes::Vector{<:AbstractString}, vals::Vector{<:Real}; kwargs...)
-	d = KW(kwargs)
-
+cpt4dcw(codes::Vector{<:AbstractString}, vals::Vector{<:Real}; kwargs...) = _cpt4dcw(String.(codes), asvec64(vals), KW(kwargs))
+function _cpt4dcw(codes::Vector{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::GMTcpt
 	if ((val = find_in_dict(d, CPTaliases)[1]) !== nothing && isa(val, GMTcpt))
 		C::GMTcpt = val
 	elseif ((val = find_in_dict(d, [:range])[1]) !== nothing && isvector(val) && length(val) >= 2)

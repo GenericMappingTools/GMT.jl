@@ -1693,11 +1693,13 @@ function slicecube(I::GMTimage{T,3}, layer::Union{Int, AbstractVector{<:Int}}) w
 end
 
 function slicecube(G::GMTgrid{T,3}, slice::Union{Int, AbstractVector{<:Int}}; axis="z",
-                   x::Union{VecOrMat{<:Real}, Tuple}=Float64[], y::Union{VecOrMat{<:Real}, Tuple}=Float64[]) where T
+                   x=Float64[], y=Float64[]) where T
+	_slicecube_layer(G, slice, lowercase(string(axis)), asvec64(x), asvec64(y))
+end
+function _slicecube_layer(G::GMTgrid{T,3}, @nospecialize(slice), _axis::String, x::Vector{Float64}, y::Vector{Float64}) where T
 	# Method that slices grid cubes. SLICE is the row|col|layer number. AXIS picks the axis to be sliced
 	# This method lets us slice a cube along any or all of the x|y|z axis
 	(ndims(G) < 3 || size(G,3) < 2) && error("This is not a cube grid.")
-	_axis = lowercase(string(axis))
 
 	dim = (_axis == "z") ? 3 : (_axis == "y" ? 1 : 2)		# First try to pick which dimension to slice
 	if (G.layout[2] == 'R' && dim < 3)  dim = (dim == 1) ? 2 : 1  end	# For RowMajor swap dim from 1 to 2
@@ -1747,19 +1749,21 @@ function helper_slicecube(G, x, y)
 end
 
 function slicecube(G::GMTgrid{T,3}, slice::AbstractFloat; axis="z",
-                   x::Union{VecOrMat{<:Real}, Tuple}=Float64[], y::Union{VecOrMat{<:Real}, Tuple}=Float64[]) where T
+                   x=Float64[], y=Float64[]) where T
+	_slicecube(G, Float64(slice), lowercase(string(axis)), asvec64(x), asvec64(y))
+end
+function _slicecube(G::GMTgrid{T,3}, slice::Float64, _axis::String, x::Vector{Float64}, y::Vector{Float64}) where T
 	# Method that slices grid cubes. SLICE is the x|y|z coordinate where to slice. AXIS picks the axis to be sliced
 	# So far horizontal slices are unique (single slice) but vertical slices can slice sub-cubes.
 	(ndims(G) < 3 || size(G,3) < 2) && error("This is not a cube grid.")
-	_axis = lowercase(string(axis))
 
 	which_coord_vec = (_axis == "z") ? G.v : (_axis == "y" ? G.y : G.x)
 	isempty(which_coord_vec) && (which_coord_vec = collect(1.0:size(G,3)))	# To at least have something.
 	xf = interp_vec(which_coord_vec, slice)
 	layer = trunc.(Int, xf)
 	frac = xf .- layer			# Used for layer interpolation.
-	all(frac .< 0.1) && return slicecube(G, layer, axis=_axis, x=x, y=y)	# If 'slice' is within 10% of lower or upper layer just
-	all(frac .> 0.9) && return slicecube(G, layer.+1, axis=_axis, x=x, y=y)	# return that layer and do not interpolation between layers.
+	all(frac .< 0.1) && return _slicecube_layer(G, layer, _axis, x, y)	# If 'slice' is within 10% of lower or upper layer just
+	all(frac .> 0.9) && return _slicecube_layer(G, layer+1, _axis, x, y)	# return that layer and do not interpolation between layers.
 
 	nxy = size(G,1) * size(G,2)
 	l = layer

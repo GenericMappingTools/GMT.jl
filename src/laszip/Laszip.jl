@@ -1,6 +1,7 @@
 module Laszip
 
 using GMT, Printf, Dates
+using GMT: asvec64
 if (GMT._liblaszip != "")		# The GMT build has its own LASzip (set in deps/deps.jl)
 	const liblaszip = GMT._liblaszip
 else

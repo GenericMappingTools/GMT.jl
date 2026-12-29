@@ -448,9 +448,10 @@ Similar to the above but the graticules ``grid`` are created automatically based
    `annot` and `sides` arguments are ignored when `inner=true`.
 ---
 """
-function plotgrid!(GI::GItype, Dgrat::Vector{<:GMTdataset}; annot=true, sides::String="WESN", kw...)
+plotgrid!(GI::GItype, Dgrat::Vector{<:GMTdataset}; annot=true, sides::String="WESN", kw...) =
+	invokelatest(_plotgrid!, GI, Dgrat, annot == 1, sides, KW(kw))
+function _plotgrid!(@nospecialize(GI::GItype), @nospecialize(Dgrat::Vector{<:GMTdataset}), annot::Bool, sides::String, d::Dict{Symbol,Any})
 	# Make an image of the grid G_I overlaid with the graticules in Dgrat
-	d = KW(kw)
 	show = ((val = find_in_dict(d, [:show])[1]) !== nothing && val != 0)
 	fmt::String = ((val = find_in_dict(d, [:fmt])[1]) !== nothing) ? arg2str(val) : FMT[]	# find_in_dict() deletes from 'd'
 	name::String = arg2str(find_in_dict(d, [:name :savefig :figname])[1])

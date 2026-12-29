@@ -1095,6 +1095,11 @@ or a GDAL dataset.
 A GMT grid/image or a GDAL dataset
 """
 function gdalread(fname::AbstractString, optsP=String[]; opts=String[], gdataset=false, kw...)
+	(isempty(optsP) && !isempty(opts)) && (optsP = opts)		# Accept either Positional or KW argument
+	_optsP::Vector{String} = isa(optsP, AbstractString) ? string.(split(optsP)) : string.(optsP)
+	_gdalread(string(fname), _optsP, gdataset == 1, KW(kw))
+end
+function _gdalread(fname::String, _optsP::Vector{String}, gdataset::Bool, d::Dict{Symbol,Any})
 	(fname == "") && error("Input file name is missing.")
 	if (!gdataset && occursin(r"^https?://[^?#]*\.(nc|nc4|cdf)([?#].*)?$"i, fname))
 		# A netCDF-4 fetched by GDAL's HTTP driver sits in GDAL's memory, and translating a many-band one from there is ~50x slower
@@ -1102,7 +1107,7 @@ function gdalread(fname::AbstractString, optsP=String[]; opts=String[], gdataset
 		tmp = tempname() * ".nc"
 		try
 			Downloads.download(fname, tmp)
-			return gdalread(tmp, optsP; opts=opts, gdataset=gdataset, kw...)
+			return _gdalread(tmp, _optsP, gdataset, d)
 		finally
 			rm(tmp, force=true)
 		end
@@ -1112,23 +1117,20 @@ function gdalread(fname::AbstractString, optsP=String[]; opts=String[], gdataset
 	check && startswith(fname, "/vsi") && (check = false)		# Don't check existence of /VSI.../ files
 	(check && !isfile(fname)) && error("Input file '$fname' does not exist.")	# Breaks when passing a SUBDATASET
 	startswith(fname, "NETCDF:") && (POSTMAN[] = Dict("nc_name" => fname))		# For cases where GDAL fcks and doest have a geotransform
-	(isempty(optsP) && !isempty(opts)) && (optsP = opts)		# Accept either Positional or KW argument
-	_optsP::Vector{String} = isa(optsP, String) ? string.(split(optsP)) : optsP
 	ressurectGDAL();
 	ds_t = Gdal.read(fname, flags=Gdal.GDAL_OF_RASTER, I=false)
 	driver = (ds_t.ptr != C_NULL) ? Gdal.shortname(getdriver(ds_t)) : ""
 	# A driver that ALSO declares vector capability (JP2OpenJPEG, JP2ECW, GPKG, ...) is still a raster
 	# when the raster open found bands. netCDF keeps its own test below.
 	if (ds_t.ptr != C_NULL && (Gdal.OGRGetDriverByName(driver) == C_NULL || (driver != "netCDF" && Gdal.nraster(ds_t) > 0)))
-		ds = gdaltranslate(ds_t, _optsP; gdataset=gdataset, kw...)
+		ds = gdaltranslate(ds_t, _optsP; gdataset=gdataset, d...)
 	elseif (driver == "netCDF" && (Gdal.nraster(ds_t) > 1 || Gdal.width(ds_t) > 100))	# 100 is just inventing
-		ds = gdaltranslate(ds_t, _optsP; gdataset=gdataset, kw...)
+		ds = gdaltranslate(ds_t, _optsP; gdataset=gdataset, d...)
 	else
 		(ds_t.ptr == C_NULL) && (ds_t = Gdal.read(fname, flags = Gdal.GDAL_OF_VECTOR | Gdal.GDAL_OF_VERBOSE_ERROR, I=false))
-		optsP = (isempty(optsP)) ? ["-overwrite"] : (isa(optsP, String) ? ["-overwrite " * optsP] : append!(optsP, ["-overwrite"]))
 		POSTMAN[]["GDALdriver"] = Gdal.shortname(getdriver(ds_t))			# Used when read XLS files
 		startswith(fname, "/vsigzip") && contains(fname, ".meteostat") && (POSTMAN[]["meteostat"] = "y")	# Escape route for Meteostat files
-		ds = ogr2ogr(ds_t, optsP; gdataset=true, kw...)
+		ds = ogr2ogr(ds_t, [_optsP; "-overwrite"]; gdataset=true, d...)
 		(ds.ptr != C_NULL) && Gdal.deletedatasource(ds, "/vsimem/tmp")		# WTF I need to do this?
 	end
 	#Gdal.GDALClose(ds_t.ptr)			# WTF it needs explicit close? To close the file? But sometimes causes a crash.

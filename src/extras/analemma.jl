@@ -229,7 +229,8 @@ ENSO data indices in a GMTdataset or `nothing` depending on the `data` and `data
 enso()			# Plot ENSO index
 ```
 """
-function enso(; data::Bool=false, data0::Bool=false, kwargs...)
+enso(; data::Bool=false, data0::Bool=false, kwargs...) = _enso(data, data0, KW(kwargs))
+function _enso(data::Bool, data0::Bool, d::Dict{Symbol,Any})
 
 	# Incredibly, Downloads.download("https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt")
 	# hangs most of times or is very slow, but gmtread that also uses curl is fast and works fine!
@@ -265,7 +266,7 @@ function enso(; data::Bool=false, data0::Bool=false, kwargs...)
 	(data || data0) && return D
 
 	wiggle(D, track=:faint, ampscale=1.25, figsize=(14,4), R=:tightx, fill=["red+p", "blue+n"], pen=0,
-	       xlabel="Year", title="Oceanic Niño Index", show=true; kwargs...)
+	       xlabel="Year", title="Oceanic Niño Index", show=true; d...)
 end
 
 # ---------------------------------------------------------------------------------------------------
@@ -347,7 +348,8 @@ SOI data indices in a GMTdataset or `nothing` depending on the `data` and `data0
 soi()			# Plot the SOI
 ```
 """
-function soi(; data::Bool=false, data0::Bool=false, kwargs...)
+soi(; data::Bool=false, data0::Bool=false, kwargs...) = _soi(data, data0, KW(kwargs))
+function _soi(data::Bool, data0::Bool, d::Dict{Symbol,Any})
 	# The file is a "FIRST LAST" years line, then one row per year (YEAR and its 12 monthly values,
 	# -99.99 meaning none), then a few trailer lines. Only rows that are exactly a year are taken.
 	fname = noaa_climate_download("https://psl.noaa.gov/data/correlation/soi.data", "soi")
@@ -371,7 +373,7 @@ function soi(; data::Bool=false, data0::Bool=false, kwargs...)
 	D = climate_index_ds(t, v, "SOI", data)
 	(data || data0) && return D
 	wiggle(D, track=:faint, ampscale=climate_ampscale(D), figsize=(14,4), R=:tightx, fill=["blue+p", "red+n"], pen=0,
-	       xlabel="Year", title="Southern Oscillation Index", show=true; kwargs...)
+	       xlabel="Year", title="Southern Oscillation Index", show=true; d...)
 end
 
 # ---------------------------------------------------------------------------------------------------

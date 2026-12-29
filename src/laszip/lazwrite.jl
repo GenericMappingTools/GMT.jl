@@ -29,6 +29,11 @@ end
 
 function lazwrite(fname::AbstractString, xyz; grd_hdr=Float64[], scaleX=nothing, scaleY=nothing, scaleZ=nothing,
                   offX=nothing, offY=nothing, offZ=nothing, layout::String="")
+	f64(x)::Float64 = (x === nothing) ? NaN : Float64(x)		# NaN means 'not given'
+	_lazwrite(string(fname), xyz, asvec64(grd_hdr), f64(scaleX), f64(scaleY), f64(scaleZ), f64(offX), f64(offY), f64(offZ), layout)
+end
+function _lazwrite(fname::String, xyz, grd_hdr::Vector{Float64}, scaleX::Float64, scaleY::Float64, scaleZ::Float64,
+                   offX::Float64, offY::Float64, offZ::Float64, layout::String)
 
 	isempty(xyz) && error("The 'xyz' input cannot be empty as it is.")
 	n_rows, n_cols = parse_inputs_dat2las(xyz, grd_hdr)
@@ -74,22 +79,22 @@ function lazwrite(fname::AbstractString, xyz; grd_hdr=Float64[], scaleX=nothing,
 
 	# ----------------- Find reasonable scale_factor and offset -----------------------------------------
 	if (hdr.min_x >= -360 && hdr.max_x <= 360 && hdr.min_y >= -90 && hdr.max_y <= 90)	# Assume geogs
-		hdr.x_scale_factor = (scaleX === nothing) ? 1e-7 : scaleX
-		hdr.y_scale_factor = (scaleY === nothing) ? 1e-7 : scaleY
+		hdr.x_scale_factor = isnan(scaleX) ? 1e-7 : scaleX
+		hdr.y_scale_factor = isnan(scaleY) ? 1e-7 : scaleY
 	else
-		hdr.x_scale_factor = (scaleX === nothing) ? 1e-3 : scaleX
-		hdr.y_scale_factor = (scaleY === nothing) ? 1e-3 : scaleY
+		hdr.x_scale_factor = isnan(scaleX) ? 1e-3 : scaleX
+		hdr.y_scale_factor = isnan(scaleY) ? 1e-3 : scaleY
 	end
-	hdr.z_scale_factor = (scaleZ === nothing) ? 1e-2 : scaleZ
+	hdr.z_scale_factor = isnan(scaleZ) ? 1e-2 : scaleZ
 
 	if (!isnan(hdr.min_x) && !isnan(hdr.max_x))
-		hdr.x_offset = (offX === nothing) ? (floor((hdr.min_x + hdr.max_x) / hdr.x_scale_factor / 2e7)) * 1e7 * hdr.x_scale_factor : offX
+		hdr.x_offset = isnan(offX) ? (floor((hdr.min_x + hdr.max_x) / hdr.x_scale_factor / 2e7)) * 1e7 * hdr.x_scale_factor : offX
 	end
 	if (!isnan(hdr.min_y) && !isnan(hdr.max_y))
-		hdr.y_offset = (offY === nothing) ? (floor((hdr.min_y + hdr.max_y) / hdr.y_scale_factor / 2e7)) * 1e7 * hdr.y_scale_factor : offY
+		hdr.y_offset = isnan(offY) ? (floor((hdr.min_y + hdr.max_y) / hdr.y_scale_factor / 2e7)) * 1e7 * hdr.y_scale_factor : offY
 	end
 	if (!isnan(hdr.min_z) && !isnan(hdr.max_z))
-		hdr.z_offset = (offZ === nothing) ? (floor((hdr.min_z + hdr.max_z) / hdr.z_scale_factor / 2e7)) * 1e7 * hdr.z_scale_factor : offZ
+		hdr.z_offset = isnan(offZ) ? (floor((hdr.min_z + hdr.max_z) / hdr.z_scale_factor / 2e7)) * 1e7 * hdr.z_scale_factor : offZ
 	end
 	# ---------------------------------------------------------------------------------------------------
 

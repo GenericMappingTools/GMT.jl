@@ -15,9 +15,10 @@ magref(cmd0::String; kwargs...) = magref_helper(cmd0, nothing; kwargs...)
 magref(arg1; kwargs...)         = magref_helper("", arg1; kwargs...)
 magref(; kwargs...)             = magref_helper("", nothing; kwargs...)
 
-function magref_helper(cmd0::String, arg1; kwargs...)::Union{GDtype, GMTgrid, String}
-	(cmd0 == "" && arg1 === nothing && length(kwargs) == 0) && return gmt("mgd77magref ")
-	d = init_module(false, kwargs...)[1]		# Also checks if the user wants ONLY the HELP mode
+magref_helper(cmd0::String, arg1; kwargs...)::Union{GDtype, GMTgrid, String} =
+	invokelatest(_magref_helper, cmd0, arg1, init_module(false, kwargs...)[1])		# Also checks if the user wants ONLY the HELP mode
+function _magref_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
+	(cmd0 == "" && arg1 === nothing && isempty(d)) && return gmt("mgd77magref ")
 	(cmd0 != "") && (arg1 = gmtread(cmd0, data=true))
 	isa(arg1, Vector) && error("Input cannot be a vector. It must be a Matrix.")
 	isgrid = false

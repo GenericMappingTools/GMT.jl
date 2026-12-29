@@ -97,7 +97,9 @@ function streamlines(U::GMTgrid, V::GMTgrid, D::GMTdataset; step=0.1, max_vert::
 	streamlines(U, V, D.data[:,1], D.data[:,2], step=step, max_vert=max_vert)
 end
 
-function streamlines(U::GMTgrid, V::GMTgrid, sx::VMr, sy::VMr; step=0.1, max_vert::Int=10000)
+streamlines(U::GMTgrid, V::GMTgrid, sx::VMr, sy::VMr; step=0.1, max_vert::Int=10000) =
+	_streamlines(U, V, asvec64(sx), asvec64(sy), Float64(step), max_vert)
+function _streamlines(U::GMTgrid, V::GMTgrid, sx::Vector{Float64}, sy::Vector{Float64}, step::Float64, max_vert::Int)
 	# Method for 2D grids
 	@assert(size(U) == size(V))
 	(ndims(U) > 2) && error("This streamlines method is for 2D grids only. Not cubes.")
@@ -160,10 +162,10 @@ function streamlines(U::GMTgrid, V::GMTgrid, sx::VMr, sy::VMr; step=0.1, max_ver
 
 	# Here we need to meshgrid when any of the locations is a vector
 	if (length(sx) > 1 || length(sy) > 1)
-		sx_, sy_ = meshgrid(Float64.(sx), Float64.(sy))
+		sx_, sy_ = meshgrid(sx, sy)
 		_sx, _sy = sx_[:], sy_[:]
 	else
-		_sx, _sy = Float64.(sx[:]), Float64.(sy[:])
+		_sx, _sy = sx, sy
 	end
 
 	if     (length(U.x) == 1)  x_vec = U.y;	y_vec = U.z		# Take into account that they may be cube slices.
@@ -228,7 +230,9 @@ function streamlines(U::GMTgrid, V::GMTgrid, W::GMTgrid, startx, starty, startz;
 end
 
 # -----------------------------------------------------------------------------------------------------------
-function streamlines(U::GMTgrid, V::GMTgrid, W::GMTgrid, sx::VMr, sy::VMr, sz::VMr; step=0.1, max_vert::Int=10000)
+streamlines(U::GMTgrid, V::GMTgrid, W::GMTgrid, sx::VMr, sy::VMr, sz::VMr; step=0.1, max_vert::Int=10000) =
+	_streamlines(U, V, W, asvec64(sx), asvec64(sy), asvec64(sz), Float64(step), max_vert)
+function _streamlines(U::GMTgrid, V::GMTgrid, W::GMTgrid, sx::Vector{Float64}, sy::Vector{Float64}, sz::Vector{Float64}, step::Float64, max_vert::Int)
 
 	n_allocated::Int = 2000
 	n_rows::Int, n_cols::Int, n_levels::Int = size(U)
@@ -299,10 +303,10 @@ function streamlines(U::GMTgrid, V::GMTgrid, W::GMTgrid, sx::VMr, sy::VMr, sz::V
 
 	# Here we need to meshgrid when any of the locations is a vector
 	if (length(sx) > 1 || length(sy) > 1 || length(sz) > 1)
-		sx_, sy_, sz_ = meshgrid(Float64.(sx), Float64.(sy), Float64.(sz))
+		sx_, sy_, sz_ = meshgrid(sx, sy, sz)
 		_sx, _sy, _sz = sx_[:], sy_[:], sz_[:]
 	else
-		_sx, _sy, _sz = Float64.(sx[:]), Float64.(sy[:]), Float64.(sz[:])
+		_sx, _sy, _sz = sx, sy, sz
 	end
 
 	if (length(_sx) == 1)		# Scalar input
@@ -360,7 +364,8 @@ function bilinearRM(V, ind_x, ind_y, ind_z, x_frac, y_frac, z_frac)	# 3D
 end
 
 # ----------------------------------------------------------------------------------
-function equistreams(u::GMTgrid, v::GMTgrid; density=1, max_density=4)
+equistreams(u::GMTgrid, v::GMTgrid; density=1, max_density=4) = _equistreams(u, v, Float64(density), Float64(max_density))
+function _equistreams(u::GMTgrid, v::GMTgrid, density::Float64, max_density::Float64)
 	# This function uses a modified version of Matlab's nicestream() function which is a variant of:
 	#
 	# Jobard, B., & Lefer, W. (1997). Creating Evenly-Spaced Streamlines of

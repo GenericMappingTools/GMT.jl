@@ -127,8 +127,8 @@ triplot(rand(5,2), voronoi=true, show=true)
 triplot(rand(5,3), lc=:red, show=true)
 ```
 """
-function triplot(in::Matrix; onlyedges::Bool=false, noplot::Bool=false, first::Bool=true, kw...)
-	d = KW(kw)
+triplot(in::Matrix; onlyedges::Bool=false, noplot::Bool=false, first::Bool=true, kw...) = _triplot(asmat64(in), onlyedges, noplot, first, KW(kw))
+function _triplot(in::Matrix{Float64}, onlyedges::Bool, noplot::Bool, first::Bool, d::Dict{Symbol,Any})
 	do_voronoi::Bool = ((val = find_in_dict(d, [:voronoi])[1]) !== nothing)
 	if (do_voronoi)
 		opt_R = parse_R(d, "", O=false, del=false)[2]
@@ -251,8 +251,11 @@ NOTE: The `G` grid should have a _out-skirt_ of NaNs, otherwise just use ``grdvi
 ### Returns
 A vector of GMTdataset with the triangulated surface and vertical wall, or just the wall or the full closed body.
 """
-function grid2tri(G::Union{GMTgrid, String}, G2=nothing; thickness=0.0, isbase=false, downsample=0, ratio=0.01, bottom=false,
-                  wall_only=false, top_only=false, geog=false)
+grid2tri(G::Union{GMTgrid, String}, G2=nothing; thickness=0.0, isbase=false, downsample=0, ratio=0.01, bottom=false,
+         wall_only=false, top_only=false, geog=false) =
+	invokelatest(_grid2tri, G, G2, Float64(thickness), isbase != 0, Int(downsample), Float64(ratio), bottom == 1, wall_only != 0, top_only != 0, geog != 0)
+function _grid2tri(@nospecialize(G), @nospecialize(G2), thickness::Float64, isbase::Bool, downsample::Int, ratio::Float64, bottom::Bool,
+                   wall_only::Bool, top_only::Bool, geog::Bool)
 	(!isa(G2, GMTgrid) && !isa(G2, String) && thickness <= 0.0 && top_only == 0) && (top_only = true)
 
 	(wall_only != 0) && (bottom = false)

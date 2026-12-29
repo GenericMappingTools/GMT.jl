@@ -124,10 +124,10 @@ function legend_help(test::Bool=false)
 end
 
 mk_legend(nt::NamedTuple) = mk_legend(; nt...)
-function mk_legend(; kwargs...)
-	leg::Vector{String} = Vector{String}(undef, length(kwargs))
-	c = zeros(Bool, length(kwargs))
-	ky = keys(kwargs)
+mk_legend(; kwargs...) = _mk_legend(collect(Symbol, keys(kwargs)), collect(Any, values(kwargs)))
+function _mk_legend(ky::Vector{Symbol}, vals::Vector{Any})::Vector{String}		# Two vectors because the order matters
+	leg::Vector{String} = Vector{String}(undef, length(ky))
+	c = zeros(Bool, length(ky))
 
 	function check_unused(d::Dict, opt::String, symb=nothing)
 		(symb !== nothing) && delete!(d, [symb])
@@ -135,7 +135,7 @@ function mk_legend(; kwargs...)
 	end
 
 	for n = 1:numel(ky)
-		code = isa(kwargs[n], NamedTuple) ? kwargs[n] : NamedTuple([ky[n]] .=> [kwargs[n]])
+		code = isa(vals[n], NamedTuple) ? vals[n] : NamedTuple([ky[n]] .=> [vals[n]])
 		kw_str = lowercase(string(ky[n]))
 		k = keys(code)
 		if (kw_str == "H" || startswith(kw_str, "header"))		# code = (header=txt, font=?)	H 24p,Times-Roman My Map Legend

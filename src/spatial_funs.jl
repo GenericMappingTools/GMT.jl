@@ -43,19 +43,20 @@ function polygonlevels(D::Vector{<:GMTdataset}, user_ids::VecOrMat{<:AbstractStr
 	# Damn missings are so annoying. And the f types too. Can't restrict it to Vector{Union{Missing, <:Real}}
 	# This method works for both Vector or Matrix 'user_ids'.
 	DT = eltype(vals);
-	!(DT in (Float64, Float32, Int)) && (DT != Union{Missing, Float64} && DT != Union{Missing, Float32} && DT != Union{Missing, Int}) && @warn("Probable error in data type ($DT)")
+	!(nonmissingtype(DT) <: Real) && @warn("Probable error in data type ($DT)")
 	inds, _vals = ismissing.(vals), collect(skipmissing(vals))
 	any(inds) && (user_ids = isa(user_ids, Matrix) ? user_ids[.!inds,:] : user_ids[.!inds])
-	polygonlevels(D, user_ids, _vals; kw...)
+	invokelatest(_polygonlevels, D, String.(user_ids), asvec64(_vals), KW(kw))
 end
-function polygonlevels(D::Vector{<:GMTdataset}, user_ids::Vector{<:AbstractString}, vals::Vector{<:Real}; kw...)::Vector{Float64}
+function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Vector{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::Vector{Float64}
 	@assert((n_user_ids = length(user_ids)) == length(vals))
-	((att = find_in_kwargs(kw, [:att :attrib])[1]) === nothing) && error("Must provide the `attribute` NAME.")
-	nocase = !is_in_kwargs(kw, [:nocase :insensitive])	# i.e. case insensitive
-	repeat = is_in_kwargs(kw, [:repeat])
-	ends   = is_in_kwargs(kw, [:ends])
-	starts = is_in_kwargs(kw, [:starts])
-	contains_ = is_in_kwargs(kw, [:contains])
+	((val = find_in_dict(d, [:att :attrib :attribute])[1]) === nothing) && error("Must provide the `attribute` NAME.")
+	att::String = string(val)
+	nocase = (is_in_dict(d, [:nocase :insensitive]) === nothing)	# i.e. case insensitive
+	repeat = haskey(d, :repeat)
+	ends   = haskey(d, :ends)
+	starts = haskey(d, :starts)
+	contains_ = haskey(d, :contains)
 	fun = starts ? startswith : ends ? endswith : contains_ ? contains : Base.:(==)
 	exact = !(starts || ends || contains_)
 
@@ -76,12 +77,13 @@ function polygonlevels(D::Vector{<:GMTdataset}, user_ids::Vector{<:AbstractStrin
 	return zvals
 end
 
-function polygonlevels(D::Vector{<:GMTdataset}, user_ids::Matrix{<:AbstractString}, vals::Vector{<:Real}; kw...)::Vector{Float64}
+function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Matrix{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::Vector{Float64}
 	@assert((n_user_ids = size(user_ids,1)) == length(vals))
-	((att = find_in_kwargs(kw, [:att :attrib :attribute])[1]) === nothing) && error("Must provide the `attribute(s)` NAME.")
+	((val = find_in_dict(d, [:att :attrib :attribute])[1]) === nothing) && error("Must provide the `attribute(s)` NAME.")
+	att::Vector{String} = isa(val, StrSymb) ? [string(val)] : [string(v) for v in val]
 	(size(user_ids,2) != length(att)) && error("The `attribute` size must match the number of columns in `user_ids`")
-	nocase = (find_in_kwargs(kw, [:nocase :insensitive])[1] === nothing) ? true : false
-	repeat = (find_in_kwargs(kw, [:repeat])[1] === nothing) ? false : true
+	nocase = (is_in_dict(d, [:nocase :insensitive]) === nothing)
+	repeat = haskey(d, :repeat)
 
 	n_seg = length(D)
 	zvals = fill(NaN, n_seg)
@@ -212,32 +214,34 @@ Or `nothing` if the query results in an empty GMTdataset
 
     D = filter(D, _region="(-8.0, -7.0, 37.0, 38.0)", _nps=100);
 """
-function getbyattrib(D::Vector{<:GMTdataset}, ind_::Bool; kw...)::Vector{Int}
+getbyattrib(D::Vector{<:GMTdataset}, ind_::Bool; kw...)::Vector{Int} = invokelatest(_getbyattrib, D, collect(Symbol, keys(kw)), collect(Any, values(kw)))
+function _getbyattrib(@nospecialize(D::Vector{<:GMTdataset}), ky_in::Vector{Symbol}, v::Vector{Any})::Vector{Int}
+	# KY_IN and V are the keywords and their values. Not in a Dict because the first one has a special role, so order matters.
 	# This method does the work but it's not the one normally used by the public.
 	# It returns the indices of the selected segments.
-	(isempty(D[1].attrib) && !is_in_kwargs(kw, [:_aspect])) && (@warn("This datset does not have an `attrib` field and is hence unusable here."); return Int[])
+	d = KW(zip(ky_in, v))
+	(isempty(D[1].attrib) && !haskey(d, :_aspect)) && (@warn("This datset does not have an `attrib` field and is hence unusable here."); return Int[])
 	dounion = Int(1e9)		# Just a big number
-	invert = (find_in_kwargs(kw, [:invert :not :revert :reverse])[1] !== nothing)
-	if ((_att = find_in_kwargs(kw, [:att :attrib])[1]) !== nothing)		# For backward compat.
+	invert = (is_in_dict(d, [:invert :not :revert :reverse]) !== nothing)
+	if ((_att = find_in_dict(d, [:att :attrib], false)[1]) !== nothing)		# For backward compat.
 		if !isa(_att, NamedTuple)
-			((val = find_in_kwargs(kw, [:val :value])[1]) === nothing) && error("Must provide the `attribute` VALUE.")
+			((val = find_in_dict(d, [:val :value], false)[1]) === nothing) && error("Must provide the `attribute` VALUE.")
 		end
-		atts, vals = isa(_att, NamedTuple) ? (string.(keys(_att)), string.(values(_att))) : ((string(_att),), (string(val),))
-		_keys = repeat(" ", length(kw))
+		atts, vals = isa(_att, NamedTuple) ? ([string.(keys(_att))...], [string.(values(_att))...]) : ([string(_att)], [string(val)])
+		_keys = fill(" ", length(v))
 	else
 		# FCK unbelievable case. Julia can be f. desparing. It took me an whole afternoon to make this work.
 		#d = KW(kw); Keys = keys(d);
 		#Keys[1] => Internal Error: MethodError: no method matching getindex(::Base.KeySet{Symbol, Dict{Symbol, Any}}, ::Int64)
 		count, kk = 0, 1
-		v = values(kw)
-		_keys = string.(keys(kw))
-		for k = 1:numel(kw)
+		_keys = string.(ky_in)
+		for k = 1:numel(v)
 			count += (_keys[k][1] != '_') && (isa(values(v[k]), Tuple) || isa(values(v[k]), Vector{String})) ? length(values(v[k])) : 1
 		end
 		atts, vals = Vector{String}(undef, count), Vector{String}(undef, count)
 
 		attrib_name = "Feature_ID"			# The default name for the _unique attribute name
-		for k = 1:numel(kw)
+		for k = 1:numel(v)
 			vv = values(v[k])
 			if (isa(vv, Tuple) && (_keys[k][1] != '_'))
 				atts[kk:kk+length(vv)-1] .= _keys[k]
