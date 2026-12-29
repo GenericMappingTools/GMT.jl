@@ -182,6 +182,7 @@
 	fill_between([theta y1], [theta y2], lc=:black, ls=:dot, Vd=dbg2)
 	fill_between([theta y1], [theta y2], legend=(labels=(:Aa,:Vv), pos=:TL, box=:none), white=true, Vd=dbg2)
 	fill_between([theta y1], -0.3, Vd=dbg2)
+	fill_between([theta y1 y1.+2], Vd=dbg2)			# Lines that do not cross
 	fill_between([theta y1], [theta y2.+1], Vd=dbg2)
 
 	println("	STAIRS")
