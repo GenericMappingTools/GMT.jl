@@ -87,14 +87,14 @@ function streamlines(U::GMTgrid, V::GMTgrid, sx, sy; step=0.1, max_vert::Int=100
 	if (isa(sx, Real) && isvector(sy))
 		streamlines(U, V, fill(sx, length(sy)), sy, step=step, max_vert=max_vert)
 	elseif (isa(sy, Real) && isvector(sx))
-		streamlines(U, V, sx, fill(sx, length(sx)), step=step, max_vert=max_vert)
+		streamlines(U, V, sx, fill(sy, length(sx)), step=step, max_vert=max_vert)
 	elseif (isa(sx, Real) && isa(sy, Real))
 		streamlines(U, V, [sx], [sy], step=step, max_vert=max_vert)
 	end
 end
 function streamlines(U::GMTgrid, V::GMTgrid, D::GMTdataset; step=0.1, max_vert::Int=10000)
 	# Method that sends the initial position in a GMTdataset
-	streamlines(U, V, D.data[:,1], D.data[:,2], step, max_vert)
+	streamlines(U, V, D.data[:,1], D.data[:,2], step=step, max_vert=max_vert)
 end
 
 function streamlines(U::GMTgrid, V::GMTgrid, sx::VMr, sy::VMr; step=0.1, max_vert::Int=10000)
