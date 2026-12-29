@@ -452,9 +452,8 @@ function plotgrid!(GI::GItype, Dgrat::Vector{<:GMTdataset}; annot=true, sides::S
 	# Make an image of the grid G_I overlaid with the graticules in Dgrat
 	d = KW(kw)
 	show = ((val = find_in_dict(d, [:show])[1]) !== nothing && val != 0)
-	fmt::String = (find_in_dict(d, [:fmt])[1] !== nothing) ? d[:fmt]::String : FMT[]
-	symb = find_in_dict(d, [:name :savefig :figname])[2]
-	name::String = (symb != Symbol()) ? d[symb]::String : ""
+	fmt::String = ((val = find_in_dict(d, [:fmt])[1]) !== nothing) ? arg2str(val) : FMT[]	# find_in_dict() deletes from 'd'
+	name::String = arg2str(find_in_dict(d, [:name :savefig :figname])[1])
 
 	prj = getproj(GI, proj4=true)::String
 	is_lee_os = contains(prj, "lee_os")
