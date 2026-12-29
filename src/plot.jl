@@ -767,7 +767,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 		int = gmtspatial((D1[:,[1,2]], D1[:,[1,3]]), intersections=:e, sort=true)
 		if (isempty(int))				# Hmm so lines do not cross. Just create the polygon and we are done.
 			ff = (D1.ds_bbox[6] > D1.ds_bbox[4]) ? 2 : 1		# If second curve is above first, swapp fill color
-			Dsd = mat2ds([D1[:,[1,2]]; D1[end:-1:1, [1:3]]], fill=fill_colors[ff])
+			Dsd = mat2ds([D1[:,[1,2]]; D1[end:-1:1, [1,3]]], fill=fill_colors[ff])
 			@goto no_crossings			# What a delicious relict from past
 		end
 		ind = find_the_pos(view(D1, :, 1), view(int, :, 1))		# Indices of the points before the intersections
@@ -834,6 +834,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 		border = (_lt == "") ? 1.5 : size_unit(_lt)+1.0
 	end
 
+	figname::String = arg2str(find_in_dict(d, [:savefig :figname :name])[1])		# Can only be used in last plot command
 	# ---------------------------------- Plot the patches ---------------------------------------
 	do_stairs && (d[:A] = "y")
 	common_plot_xyz("", Dsd, "", first, false, d)	# The patches
@@ -859,6 +860,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 	do_markers && (d[:marker] = :point; d[:mc] = string(split(fill_colors[2], "@")[1]))
 	!isempty(legs) && (d[:legend] = (lab_pos == "") ? legs[2] : (label=legs[2], pos=lab_pos, box=lab_box))
 	d[:show] = do_show
+	(figname != "") && (d[:savefig] = figname)
 	common_plot_xyz("", _D2, "lines", false, false, d)
 
 	#=
