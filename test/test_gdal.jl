@@ -303,6 +303,10 @@ Gdal.GDALDestroyDriverManager()
 
 	gmtwrite("9px.tif", mat2img(round.(UInt8,round.(rand(6,6))*255)))
 	polygonize("9px.tif", nmin=2, sort=true);
+	Ibw = mat2img(UInt8.([0 0 0 0; 0 255 0 0; 0 0 0 0; 0 0 0 0]))		# One isolated pixel
+	@test all(bwareaopen(Ibw, threshold=3).image .== 0)
+	@test sum(bwareaopen(Ibw, threshold=1).image .== 255) == 1
+	@test all(bwareaopen(Ibw, conn=8).image .== 0)
 
 	gdaldrivers(:vec, out=true);
 end
