@@ -45,6 +45,7 @@ function density(x; first::Bool=true, nbins::Integer=200, bins=Vector{Float64}()
                  bandwidth=nothing, kernel::StrSymb="normal", printbw::Bool=false, horizontal::Bool=false,
                  extend=0, plot::Bool=true, kwargs...)
 	D = kernelDensity(x, horizontal; nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel, printbw=printbw, ext=extend)
+	isa(D, Vector) && set_dsBB!(D)			# Need the global BoundingBox to get the right limits
 	return plot ? common_plot_xyz("", D, "line", first, false; kwargs...) : D
 end
 density!(x; nbins::Integer=200, bins=Vector{Float64}(), bandwidth=nothing, kernel::StrSymb="normal", printbw::Bool=false, horizontal::Bool=false, extend=0, kw...) = density(x; first=false, nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel, printbw=printbw, horizontal=horizontal, extend=extend, kw...)
@@ -80,21 +81,21 @@ function kernelDensity(x::AbstractVector{<:Real}, hz=false; nbins::Integer=200, 
 	return (hz) ? mat2ds([d xd]) : mat2ds([xd d])
 end
 
-function kernelDensity(mat::AbstractMatrix{<:Real}; nbins::Integer=200, bins=Vector{Float64}(),
-                       bandwidth=nothing, kernel::StrSymb="normal")
+function kernelDensity(mat::AbstractMatrix{<:Real}, hz=false; nbins::Integer=200, bins=Vector{Float64}(),
+                       bandwidth=nothing, kernel::StrSymb="normal", printbw::Bool=false, ext=0)
 	D = Vector{GMTdataset{Float64,2}}(undef, size(mat,2))
 	for k = 1:size(mat,2)
-		D[k] = kernelDensity(Base.invokelatest(view, mat,:,k); nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel)
+		D[k] = kernelDensity(Base.invokelatest(view, mat,:,k), hz; nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel, printbw=printbw, ext=ext)
 	end
 	return D
 end
 
-function kernelDensity(mat::Vector{Vector{T}}; nbins::Integer=200, bins=Vector{Float64}(),
-                       bandwidth=nothing, kernel::StrSymb="normal") where T
+function kernelDensity(mat::Vector{Vector{T}}, hz=false; nbins::Integer=200, bins=Vector{Float64}(),
+                       bandwidth=nothing, kernel::StrSymb="normal", printbw::Bool=false, ext=0) where T
 	# Differs from mat::AbstractMatrix in that inner vectors can have different size but matrices not (all cols same size)
 	D = Vector{GMTdataset{Float64,2}}(undef, numel(mat))
 	for k = 1:numel(mat)
-		D[k] = kernelDensity(mat[k]; nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel)
+		D[k] = kernelDensity(mat[k], hz; nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel, printbw=printbw, ext=ext)
 	end
 	return D
 end
