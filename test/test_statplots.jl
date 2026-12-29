@@ -3,6 +3,8 @@
 	v = randn(50);
 	GMT.density(randn(100), kernel=:uniform, Vd=dbg2)
 	GMT.density!(randn(50), Vd=dbg2)
+	@test length(GMT.density(randn(50,3), plot=false)) == 3
+	GMT.density(randn(50,3), horizontal=true, extend=1, Vd=dbg2)
 	GMT.Normal(v, 0.5)
 	GMT.Normal(v, 0.5, 1.0)
 	GMT.Uniform(v, 0.0, 1.0)
