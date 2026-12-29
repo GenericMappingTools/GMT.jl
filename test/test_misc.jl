@@ -138,6 +138,9 @@
 	GMT.resetGMT()
 	D = linearfitxy([0.0, 0.9, 1.8, 2.6, 3.3, 4.4, 5.2, 6.1, 6.5, 7.4], [5.9, 5.4, 4.4, 4.6, 3.5, 3.7, 2.8, 2.8, 2.4, 1.5], sx=1 ./ sqrt.([1000., 1000, 500, 800, 200, 80,  60, 20, 1.8, 1]), sy=1 ./ sqrt.([1., 1.8, 4, 8, 20, 20, 70, 70, 100, 500]));
 	plot(D, linefit=true, band_ab=true, band_CI=true, ellipses=true, Vd=dbg2);
+	D1 = linearfitxy([1., 2, 3, 4], [1., 2.2, 2.9, 4.3], sx=[.1, .2, .3, .4], sy=[.4, .3, .2, .1]);
+	D2 = linearfitxy([3., 1, 4, 2], [2.9, 1., 4.3, 2.2], sx=[.3, .1, .4, .2], sy=[.2, .4, .1, .3]);
+	@test D1.data ≈ D2.data && D1.attrib["b"] == D2.attrib["b"]		# Order of points must not matter
 	plot!(D, linefit=true, Vd=dbg2)
 	ablines!(D, Vd=dbg2)
 	ablines!(0,1, Vd=dbg2)

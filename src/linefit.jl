@@ -70,6 +70,9 @@ function linearfitxy(X, Y; sx=0, sy=0, r=0, ci::Int=95)
 	if (!is_sorted)			# If we latter plot with ribbon we'll need them sorted, so better do it right now.
 		I = sortperm(X);
 		X, Y = X[I], Y[I]
+		(length(sx) == N) && (sx = sx[I])		# The errors must follow their points
+		(length(sy) == N) && (sy = sy[I])
+		(length(r)  == N) && (r  = r[I])
 	end
 
 	if (sx == 0) && (sy == 0)
