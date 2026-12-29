@@ -388,12 +388,17 @@ function _helper_run_GDAL_fun(d_fun::Dict{Symbol, Function}, @nospecialize(indat
 		indata.z, indata.hasnans, indata.layout = D.z, 1, D.layout
 		return nothing
 	elseif (f == gdalsievefilter)
-		# Next two lines are a black-hole hack for gdalsievefilter crashes that started at Julia 1.12 (?)
-		# If called like bwareaopen(I); it crashed, even though in gdal.jl/gdalsievefilter a default threshold value of 10
-		# was assigned. If, however, called like bwareaopen(I, 10); it works (the thresh value doesn't matter). Fck crazzy.
-		thresh = get(d, :thresh, 4);	d[:thresh] = thresh
-		o = f(dataset; d...)
-		return gd2gmt(o.ownedby)	# 'o' is a IRasterBand
+		# The band returned by gdalsievefilter() does not own the dataset, so nothing prevented the garbage collector from
+		# destroying 'dataset' (and its memory) before gd2gmt() read it. That was the cause of the random crashes.
+		val = find_in_dict(d, [:threshold :thresh])[1]		# 'threshold' is the documented name
+		d[:thresh] = (val === nothing) ? 4 : Int(val)
+		GC.@preserve dataset begin
+			f(dataset; d...)
+			Is = gd2gmt(dataset)
+		end
+		(needclose) && GDALClose(dataset.ptr)
+		CPLPopErrorHandler();
+		return Is
 	else
 		o = (method == "") ? f(dataset, opts; dest=dest, gdataset=true) : f(dataset, method, opts; dest=dest, gdataset=true, colorfile=_cmap)
 	end
