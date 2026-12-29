@@ -47,13 +47,13 @@ function lowess(mat::Matrix{<:Real}; span=2/3, nsteps::Integer=3, delta=0.0)
 	new_y = _lowess(Vector{Float64}(view(mat, :,1)), Vector{Float64}(view(mat, :,2)), Float64(span), Int(nsteps), Float64(delta))
 	return [mat[:,1] new_y]
 end
-function _lowess(x::Vector{T}, y::Vector{T}, span::T, nsteps::Int, delta::T)::Vector{T} where {T <: AbstractFloat}
+function _lowess(x::Vector{Float64}, y::Vector{Float64}, span::Float64, nsteps::Int, delta::Float64)::Vector{Float64}
 	# defining needed variables
 
 	n::Int = length(x)
-	ys::Vector{T} = Vector{T}(undef, n)
-	rw::Vector{T} = Vector{T}(undef, n)
-	res::Vector{T} = Vector{T}(undef, n)
+	ys::Vector{Float64} = Vector{Float64}(undef, n)
+	rw::Vector{Float64} = Vector{Float64}(undef, n)
+	res::Vector{Float64} = Vector{Float64}(undef, n)
 
 	iter::Int = 0
 	ok::Vector{Int} = Vector{Int}(undef, 1)
@@ -68,15 +68,15 @@ function _lowess(x::Vector{T}, y::Vector{T}, span::T, nsteps::Int, delta::T)::Ve
 	nleft::Int = 0
 	nright::Int = 0
 	ns::Int = 0
-	d1::T = 0.0
-	d2::T = 0.0
-	denom::T = 0.0
-	alpha::T = 0.0
-	cut::T = 0.0
-	cmad::T = 0.0
-	c9::T = 0.0
-	c1::T = 0.0
-	r::T = 0.0
+	d1::Float64 = 0.0
+	d2::Float64 = 0.0
+	denom::Float64 = 0.0
+	alpha::Float64 = 0.0
+	cut::Float64 = 0.0
+	cmad::Float64 = 0.0
+	c9::Float64 = 0.0
+	c1::Float64 = 0.0
+	r::Float64 = 0.0
 
 	(n < 2) && (ys[1] = y[1]; return ys)
 

@@ -62,9 +62,8 @@ function gmtfig(name::String; fmt=nothing, opts="")
 end
 
 # ---------------------------------------------------------------------------------------------------
-function inset(fim::StrSymb=""; stop=false, kwargs...)
- 
-	d = KW(kwargs)
+inset(fim::StrSymb=""; stop=false, kwargs...) = _inset(string(fim), stop == 1, KW(kwargs))
+function _inset(fim::String, stop::Bool, d::Dict{Symbol,Any})
 	cmd, = parse_common_opts(d, "", [:c :F :V_params], first=true)
 	cmd  = parse_these_opts(cmd, d, [[:M :margins], [:N :no_clip :noclip]])
 	cmd  = parse_type_anchor(d, cmd, [:D :pos :position :inset :inset_box :insetbox],
@@ -74,7 +73,7 @@ function inset(fim::StrSymb=""; stop=false, kwargs...)
 
 	do_show = false
 	if (fim != "")
-		t = lowercase(string(fim))
+		t = lowercase(fim)
 		(t == "end" || t == "stop" || t == "show") && (stop = true)
 		(t == "show") && (do_show = true)
 	end
@@ -142,8 +141,8 @@ end
 inset_nested(fname::String, n; kwargs...) = inset_nested(gmtread(fname), n; kwargs...)
 
 # ---------------------------------------------------------------------------------------------------
-function inset_nested(GI::GItype, n; kwargs...)
-	d = KW(kwargs)
+inset_nested(GI::GItype, n; kwargs...) = invokelatest(_inset_nested, GI, Int(n), KW(kwargs))
+function _inset_nested(@nospecialize(GI::GItype), n::Int, d::Dict{Symbol,Any})
 	W, H = getsize(GI)			# width (columns) and height (rows)
 	d, fname, opt_B, opt_J, opt_R = helper1_inset_nested(d, imgdims=(H, W))	# fname is gmt_0.ps- file in modern session
 
@@ -168,8 +167,8 @@ function inset_nested(GI::GItype, n; kwargs...)
 end
 
 # ---------------------------------------------------------------------------------------------------
-function inset_nested(D::GDtype, n; kwargs...)
-	d = KW(kwargs)
+inset_nested(D::GDtype, n; kwargs...) = invokelatest(_inset_nested, D, Int(n), KW(kwargs))
+function _inset_nested(@nospecialize(D::GDtype), n::Int, d::Dict{Symbol,Any})
 	d, fname, opt_B, opt_J, opt_R = helper1_inset_nested(d; isplot=true)	# Calls inset(). fname is gmt_0.ps- file in modern session
 
 	(opt_J == "") && (d[:J] = "X?/?"; IamInset.has_J = true)	# IamInset.has_J is to help avoid GMT bug #7005
@@ -186,9 +185,9 @@ function inset_nested(D::GDtype, n; kwargs...)
 end
 
 # ---------------------------------------------------------------------------------------------------
-function inset_nested(f::Function, n; kwargs...)::Nothing
+inset_nested(f::Function, n; kwargs...)::Nothing = invokelatest(_inset_nested, f, Int(n), KW(kwargs))
+function _inset_nested(@nospecialize(f::Function), n::Int, d::Dict{Symbol,Any})::Nothing
 	# This method is only called from the first inset_nested(nt::NamedTuple, n) when nt[1] is a function
-	d = KW(kwargs)
 	d, fname, opt_B, opt_J, opt_R = helper1_inset_nested(d; iscoast=(f == coast))	# fname is gmt_0.ps- file in modern session
 
 	# J option, if provided, comes out with the size too but we don't want it. Ex: pocket_J[1] = [" -JG0/0/15c", "15c"]

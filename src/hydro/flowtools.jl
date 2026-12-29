@@ -329,9 +329,12 @@ Returns a `GMTgrid` (Float32, labels are exact up to 16.7 million basins).
 To get the basin outlines as polygons use `polygonize(B)`.
 """
 function drainagebasins(F::flownet; outlets=nothing, snap::Int=0, minarea::Real=0)
+	_drainagebasins(F, (outlets === nothing) ? Int[] : _hydro_xy2ind(F, outlets), outlets !== nothing, snap, Float64(minarea))
+end
+function _drainagebasins(F::flownet, ind::Vector{Int}, have_outlets::Bool, snap::Int, minarea::Float64)
 	n = length(F.rcv)
 	lab = zeros(Int32, size(F.dem))
-	if (outlets === nothing)
+	if (!have_outlets)
 		nb = Int32(0)
 		@inbounds for k in F.order
 			r = F.rcv[k]
@@ -346,7 +349,6 @@ function drainagebasins(F::flownet; outlets=nothing, snap::Int=0, minarea::Real=
 		end
 		@inbounds for k in F.order  lab[k] = newid[lab[k]]  end
 	else
-		ind = _hydro_xy2ind(F, outlets)
 		(snap > 0) && _hydro_snap!(ind, F, snap, _hydro_acc(F, nothing, false))
 		for (b, k) in enumerate(ind)  lab[k] = Int32(b)  end
 		@inbounds for k in F.order
@@ -506,17 +508,17 @@ steep slopes. Typical range 2–20.
 Returns a `GMTgrid`. References: Beven & Kirkby (1979), Hydrological Sciences Bulletin 24(1);
 Sørensen, Zinko & Seibert (2006), Hydrology and Earth System Sciences 10, on the choice of method.
 """
-function twi(F::flownet; method::Union{Symbol,String}=:mfd, p::Real=1.1, minslope::Real=0.001, progress=nothing)
-	m = Symbol(method)
+twi(F::flownet; method::Union{Symbol,String}=:mfd, p::Real=1.1, minslope::Real=0.001, progress=nothing) =
+	invokelatest(_twi, F, Symbol(method), Float64(p), Float64(minslope), progress)
+function _twi(F::flownet, m::Symbol, p::Float64, tmin::Float64, @nospecialize(progress))
 	A = (m == :d8) ? _hydro_acc(F, nothing, true) :
-	    (m in (:mfd, :dinf)) ? _hydro_acc_multi(F, nothing, true, m, Float64(p),
+	    (m in (:mfd, :dinf)) ? _hydro_acc_multi(F, nothing, true, m, p,
 	                                             (progress === nothing) ? nothing : (f, s) -> progress(0.9f, s)) :
 	    error("twi: method must be :d8, :mfd or :dinf, not :$m")
 	_hy_report(progress, 0.9, "Slope and wetness index")
 	Z = _hydro_canon(F.G)[1]				# original DEM: the slope must not see the filled flats
 	ny, nx = size(Z)
 	T = fill(NaN32, ny, nx)
-	tmin = Float64(minslope)
 	@inbounds for k in F.order
 		i = (k - 1) % ny + 1;	j = (k - 1) ÷ ny + 1
 		gx = _hy_deriv(Z, i, j, 0, 1, F.dx[i])

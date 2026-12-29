@@ -158,8 +158,8 @@ Example:
 plotyy([1 1; 2 2], [1.5 1.5; 3 3], R="0.8/3/0/5", title="Ai", ylabel=:Bla, xlabel=:Ble, seclabel=:Bli, show=true)
 ```
 """
-function plotyy(arg1, arg2; first=true, kw...)
-	d = KW(kw)
+plotyy(arg1, arg2; first=true, kw...) = invokelatest(_plotyy, arg1, arg2, first == 1, KW(kw))
+function _plotyy(@nospecialize(arg1), @nospecialize(arg2), first::Bool, d::Dict{Symbol,Any})
 	(haskey(d, :xlabel)) ? (xlabel = string(d[:xlabel])::String;	delete!(d, :xlabel)) : xlabel = ""	# Only to used at the end
 	(haskey(d, :seclabel)) ? (seclabel = string(d[:seclabel])::String;	delete!(d, :seclabel)) : seclabel = ""
 	fmt::String = ((val = find_in_dict(d, [:fmt])[1]) !== nothing) ? arg2str(val)::String : FMT[]::String
@@ -480,9 +480,9 @@ function bar(cmd0::String="", arg=nothing; first=true, kw...)
 	(cmd0 != "" && arg === nothing) && (arg = gmtread(cmd0))
 	isa(arg, GMTdataset) && (arg::Matrix{<:Float64} = arg.data)
 	isa(arg, Vector{<:GMTdataset}) && (arg = arg[1].data; @warn("Multi-segments not allowed in 'bar'. Keeping only first segment."))
-	_bar(arg, first, d)
+	invokelatest(_bar, arg, first == 1, d)
 end
-function _bar(arg, first::Bool, d::Dict{Symbol,Any})
+function _bar(@nospecialize(arg), first::Bool, d::Dict{Symbol,Any})
 
 	do_cat = ((haskey(d, :stack) || haskey(d, :stacked)) && isvector(arg) && length(arg) > 2) ? false : true
 	is_waterfall = ((val = hlp_desnany_str(d, [:stack, :stacked], false)) !== "" && startswith(val, "water"))
@@ -534,9 +534,9 @@ Example:
     G = gmt("grdmath -R-15/15/-15/15 -I0.5 X Y HYPOT DUP 2 MUL PI MUL 8 DIV COS EXCH NEG 10 DIV EXP MUL =");
     bar3(G, lw=:thinnest, show=true)
 """
-function bar3(cmd0::String="", arg=nothing; first=true, kwargs...)
+bar3(cmd0::String="", arg=nothing; first=true, kwargs...) = invokelatest(_bar3, cmd0, arg, first == 1, KW(kwargs))
+function _bar3(cmd0::String, @nospecialize(arg), first::Bool, d::Dict{Symbol,Any})
 	# Contrary to "bar" this one has specific work to do here.
-	d = KW(kwargs)
 	opt_z::String = ""
 
 	if (isa(arg, Array{<:GMTdataset,1}))  arg1 = arg[1]	# It makes no sense accepting > 1 datasets
@@ -700,9 +700,14 @@ fill_between(fname::String; first::Bool=true, kw...) = fill_between(gmtread(fnam
 fill_between!(arg1, arg2=nothing; kw...) = fill_between(arg1, arg2; first=false, kw...)
 function fill_between(arg1, arg2=nothing; first=true, kw...)
 	d = init_module(false, kw...)[1]
-	fill_between(arg1, arg2, first, d)
+	one_array = (arg2 === nothing)
+	D1 = ds64(mat2ds(arg1))
+	if (isa(arg2, Real))  D2 = mat2ds([D1.data[1] arg2; D1.data[end,1] arg2]); set_dsBB!(D2)	# 2nd line is y = arg2
+	else                  D2 = (!one_array) ? ds64(mat2ds(arg2)) : GMTdataset()
+	end
+	_fill_between(D1, D2, one_array, first == 1, d)
 end
-function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
+function _fill_between(D1::GMTdataset{Float64,2}, D2::GMTdataset{Float64,2}, one_array::Bool, first::Bool, d::Dict{Symbol, Any})
 
 	function find_the_pos(x, x_int)
 		len_x = length(x)
@@ -755,12 +760,6 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 		end					# There should be no ELSE branch
 	else
 		l_colors = [string("0.5,",split(fill_colors[1], "@")[1]), string("0.5,",split(fill_colors[2], "@")[1])]
-	end
-
-	one_array = (arg2 === nothing)
-	D1 = mat2ds(arg1)
-	if (isa(arg2, Real))  D2 = mat2ds([D1.data[1] arg2; D1.data[end,1] arg2]); set_dsBB!(D2)	# 2nd line is y = arg2
-	else                  D2 = (!one_array) ? mat2ds(arg2) : GMTdataset()
 	end
 
 	if (one_array)
@@ -853,7 +852,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 	d[:W], d[:Vd] = l_colors[1], Vd
 	do_markers && (d[:marker] = :point; d[:mc] = string(split(fill_colors[1], "@")[1]))
 	!isempty(legs) && (d[:legend] = legs[1])
-	common_plot_xyz("", D1, "lines", false, false; d...)		# This d... must be. D cant be consumed at this point
+	common_plot_xyz("", D1, "lines", false, false, copy(d))	# This copy must be. D cant be consumed at this point
 
 	do_stairs && (d[:stairs_step] = :post)
 	d[:W], d[:Vd] = l_colors[2], Vd
@@ -1347,15 +1346,18 @@ Examples:
     radar([10.5 20.5 30.6 40.9 46], axeslimts=[15, 25, 50, 90, 50], labels=["Spoons","Forks","Knifes","Dishes","Oranges"],
           annotall=true, marker=:circ, fill=true, show=1)
 """
-radar(cmd0::String; kwargs...)  = radar_helper(cmd0, nothing; kwargs...)
-radar(arg1; kwargs...)          = radar_helper("", arg1; kwargs...)
-radar!(cmd0::String; kwargs...) = radar_helper(cmd0, nothing; first=false, kwargs...)
-radar!(arg1; kwargs...)         = radar_helper("", arg1; first=false, kwargs...)
+radar(cmd0::String; kwargs...)  = invokelatest(radar_helper, cmd0, nothing, KW(kwargs))
+radar(arg1; kwargs...)          = invokelatest(radar_helper, "", arg1, KW(kwargs))
+radar!(cmd0::String; kwargs...) = invokelatest(radar_helper, cmd0, nothing, KW(pairs((first=false, kwargs...))))
+radar!(arg1; kwargs...)         = invokelatest(radar_helper, "", arg1, KW(pairs((first=false, kwargs...))))
 
 # ---------------------------------------------------------------------------------------------------
-function radar_helper(cmd0::String, arg1; first::Bool=true, axeslimts=Float64[], annotall::Bool=false,
-	                  axeslabels::Vector{String}=String[], labels::Vector{String}=String[], kwargs...)
-	d = KW(kwargs)
+function radar_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
+	first::Bool = (pop!(d, :first, true) == 1)
+	axeslimts::Vector{Float64} = asvec64(pop!(d, :axeslimts, Float64[]))
+	annotall::Bool = (pop!(d, :annotall, false) == 1)
+	axeslabels::Vector{String} = pop!(d, :axeslabels, String[])
+	labels::Vector{String} = pop!(d, :labels, String[])
 	(cmd0 != "") && (arg1 = read_data(d, cmd0, "", arg1, " ", false, true)[2])	# Make sure we have the data here
 	if (isa(arg1, GMTdataset))                data::Matrix{Float64} = arg1.data
 	elseif (isa(arg1, Vector{<:GMTdataset}))  data = ds2ds(arg1).data
@@ -1419,26 +1421,29 @@ or, the same but using a function
 """
 function band(cmd0::String="", arg1=nothing; first=true, width=0.0, envelope=false, kwargs...)
 	(!isa(width, Real) && !isa(width, Tuple{<:Real, <:Real})) && error("The 'width' value must be a scalar or a Tuple of scalars")
-	d = KW(kwargs)
+	invokelatest(_band, cmd0, arg1, first == 1, asvec64(width), envelope == 1, KW(kwargs))
+end
+function _band(cmd0::String, @nospecialize(arg1), first::Bool, width::Vector{Float64}, envelope::Bool, d::Dict{Symbol,Any})
+	one_width = (length(width) == 1)			# Symmetric band
 	(cmd0 != "") && (arg1 = read_data(d, cmd0, "", arg1, " ", false, true)[2])	# Make sure we have the data here
 	n_cols = (isa(arg1, Vector{<:GMTdataset})) ? size(arg1[1],2) : size(arg1,2)
-	(n_cols < 3 && width == 0 && !envelope) && error("Data table has less than 3 columns and no width specified.")
+	(n_cols < 3 && one_width && width[1] == 0 && !envelope) && error("Data table has less than 3 columns and no width specified.")
 
 	opt_L = (n_cols == 3) ? "+d" : ""
 	opt_L = (n_cols == 4) ? (envelope ? "+b" : "+D") : ""
 	if (opt_L == "")	# Shit, it means we need to expand the dataset matrices. But only 'width' case is possibe
 		if (isa(arg1, Vector{<:GMTdataset}))
-			if (isa(width, Real))
-				for k in eachindex(arg1)  arg1[k].data = [arg1[k].data repeat([width], size(arg1[k],1))]  end
+			if (one_width)
+				for k in eachindex(arg1)  arg1[k].data = [arg1[k].data repeat(width, size(arg1[k],1))]  end
 				opt_L = "+d"
 			else
 				for k in eachindex(arg1)  arg1[k].data = [arg1[k].data repeat([width[1] width[2]], size(arg1[k],1))]  end
 				opt_L = "+D"
 			end
 		else
-			ec = isa(width, Real) ? repeat([width], size(arg1,1)) : repeat([width[1] width[2]], size(arg1,1))
+			ec = one_width ? repeat(width, size(arg1,1)) : repeat([width[1] width[2]], size(arg1,1))
 			(isa(arg1, GMTdataset)) ? (arg1.data = [arg1.data ec]) : arg1 = [arg1 ec]
-			opt_L = isa(width, Real) ? "+d" : "+D"
+			opt_L = one_width ? "+d" : "+D"
 		end
 	end
 	# Above we made some -L guessings but users may want to apply finer control, so let them access all options
@@ -2021,11 +2026,12 @@ Each slice has a label indicating its size as a percentage of the whole pie or a
 piechart([1,2,3,4], explode=2, labels=("A","B","C","D"), labelstyle="namepercent", show=true)
 ```
 """
-function piechart(x::VecOrMat; first::Bool=true, kw...)
-	d = KW(kw)
+piechart(x::VecOrMat; first::Bool=true, kw...) = _piechart(asvec64(x), string.(vec(x)), first, KW(kw))
+function _piechart(x::Vector{Float64}, x_str::Vector{String}, first::Bool, d::Dict{Symbol,Any})
+	# X_STR has the 'x' values as strings, because they are used as labels and should be printed as they were given.
 	sumx = sum(x)
 	@assert (sumx != 0) "Sum of x must be non-zero"
-	X = (sumx > 1) ? vec(x) / sumx : vec(Float64.(x))
+	X = (sumx > 1) ? x / sumx : copy(x)
 	data = zeros(length(X), 4)
 	data[1, 3] = 90. - X[1]*360
 	data[1, 4] = 90.0
@@ -2118,8 +2124,8 @@ function piechart(x::VecOrMat; first::Bool=true, kw...)
 
 	str = (labelstyle == "percent") ? string.(round.(X*100, digits=1), "%") : (labelstyle == "namepercent") ?
 		labels .* " (" .* string.(round.(X*100, digits=1), "%)") : (labelstyle == "namedata") ?
-		labels .* " (" .* string.(vec(x), ")") : (labelstyle == "name") ?
-		labels : (labelstyle == "data") ? string.(vec(x)) : String[]
+		labels .* " (" .* x_str .* ")" : (labelstyle == "name") ?
+		labels : (labelstyle == "data") ? x_str : String[]
 
 	justs = pick_justify(mid_angs)				# Get the text box justifications
 

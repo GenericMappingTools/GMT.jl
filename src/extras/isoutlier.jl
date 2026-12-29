@@ -44,6 +44,7 @@ findall(isoutlier([x y], width=5))
 """
 function isoutlier(x::AbstractVector{<:Real}; critic=3.0, method::Symbol=:median, threshold=nothing)
 	method in [:median, :mean, :quartiles] || throw(ArgumentError("Unknown method: $method. Use :median, :mean or :quartiles"))
+	_thresh = Float64[]
 	if (threshold !== nothing)
 		!(isa(threshold, VecOrMat{<:Real}) || isa(threshold, Real)) &&
 			throw(ArgumentError("Threshold: $threshold must be a scalar or a 2 elements array."))
@@ -56,7 +57,9 @@ function isoutlier(x::AbstractVector{<:Real}; critic=3.0, method::Symbol=:median
 		end
 		method = :threshold
 	end
-
+	_isoutlier(Vector{Float64}(x), Float64(critic), method, _thresh)
+end
+function _isoutlier(x::Vector{Float64}, critic::Float64, method::Symbol, _thresh::Vector{Float64})::BitVector
 	bv = BitVector(undef, length(x))
 	if (method == :median)
 		_mad, _med = mad(x);	_mad *= critic

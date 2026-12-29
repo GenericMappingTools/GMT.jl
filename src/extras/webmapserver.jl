@@ -147,11 +147,15 @@ A GMTimage
     imshow(img, proj=:guess)
 """
 function wmsread(wms::WMS; layer=0, time::String="", kw...)
-	layer_n = get_layer_number(wms, layer)
-	str, dim_x, dim_y, lims_bak = wms_helper(wms; layer=layer_n, time=time, kw...)
+	d = KW(kw);		d[:time] = time
+	_wmsread(wms, get_layer_number(wms, layer), d)
+end
+function _wmsread(wms::WMS, layer_n::Int, d::Dict{Symbol,Any})
+	Vd::Int = Int(get(d, :Vd, 0))
+	str, dim_x, dim_y, lims_bak = _wms_helper(wms, layer_n, d)
 	(dim_x == 0 || dim_y == 0) && (@warn("This request returned an empty image."); return GMTimage())
 	opts = ["-outsize", "$(dim_x)", "$(dim_y)"]
-	((Vd = find_in_kwargs(kw, [:Vd])[1]) !== nothing) && (println(str, "\n", opts); (Vd == 2) && return nothing) 
+	(Vd != 0) && (println(str, "\n", opts); (Vd == 2) && return nothing) 
 	I = gdaltranslate(str, opts)
 	(I === nothing) && (@warn("This request returned an empty image."); return GMTimage())
 	if (lims_bak != zeros(4))		# No limits were set, so we can return the image as is
@@ -213,10 +217,9 @@ function get_layer_number(wms::WMS, layer::Union{Int, AbstractString})::Int
 end
 
 # ---------------------------------------------------------------------------------------------------
-function wms_helper(wms::WMS; layer=0, kw...)
+wms_helper(wms::WMS; layer=0, kw...) = _wms_helper(wms, get_layer_number(wms, layer), KW(kw))
+function _wms_helper(wms::WMS, layer_n::Int, d::Dict{Symbol,Any})
 	# Helper function that creates the Getmap string and also optionaly computes the image size from resolution.
-	layer_n = get_layer_number(wms, layer)
-	d = KW(kw)
 	((reg = find_in_dict(d, [:R :region :limits], false)[1]) === nothing) && error("Must provide the `region` option.")
 
 	#SRS::String = find_in_dict(d, [:geog :force_geog :forcegeog], false)[1] !== nothing ? "EPSG:4326" : wms.layer[layer_n].srs

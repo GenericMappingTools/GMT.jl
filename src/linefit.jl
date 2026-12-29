@@ -61,6 +61,12 @@ function linearfitxy(D::GMTdataset; sx=0, sy=0, r=0, ci::Int=95)
 	return Df
 end
 function linearfitxy(X, Y; sx=0, sy=0, r=0, ci::Int=95)
+	N = length(X)
+	# Errors can be a scalar or a vector. A scalar 0 means 'not given', which the working function gets as an empty vector.
+	errs(s)::Vector{Float64} = (length(s) == 1) ? ((s == 0) ? Float64[] : fill(Float64(first(s)), N)) : asvec64(s)
+	_linearfitxy(asvec64(X), asvec64(Y), errs(sx), errs(sy), errs(r), ci)
+end
+function _linearfitxy(X::Vector{Float64}, Y::Vector{Float64}, sx::Vector{Float64}, sy::Vector{Float64}, r::Vector{Float64}, ci::Int)::GMTdataset{Float64,2}
 	
 	N = length(X)
 	_ci = (ci + (100 - ci) / 2) / 100
@@ -75,7 +81,7 @@ function linearfitxy(X, Y; sx=0, sy=0, r=0, ci::Int=95)
 		(length(r)  == N) && (r  = r[I])
 	end
 
-	if (sx == 0) && (sy == 0)
+	if (isempty(sx) && isempty(sy))
 		M = [ones(N) X]
 		(a, b) = M \ Y
 		X̄ = mean(X)    # Ȳ = mean(Y)
@@ -94,19 +100,15 @@ function linearfitxy(X, Y; sx=0, sy=0, r=0, ci::Int=95)
 		Nmax = 50;                  # maximum number of iterations
 		tol = 1e-15;                #relative tolerance to stop at
 	
-		(r == 0 && (sx != 0 || sy != 0)) && (r = zeros(N))
-
-		sx == 0 && (sx = 1e-16)
-		sy == 0 && (sy = 1e-16)
-		length(sx) == 1 &&  (sx = sx*ones(N))
-		length(sy) == 1 &&  (sy = sy*ones(N))
-		length(r)  == 1 &&  (r = r*ones(N))
+		isempty(sx) && (sx = fill(1e-16, N))
+		isempty(sy) && (sy = fill(1e-16, N))
+		isempty(r)  && (r  = zeros(N))
 	
 		M = [ones(N) X]
 		(a, b) = M \ Y              # initial guess for b
 		bᵢ = zeros(Nmax+1);         #vector to save b iterations in
 		bᵢ[1] = b
-		X̄ = 0; Ȳ = 0;
+		X̄ = 0.0; Ȳ = 0.0;
 		β = zeros(N)
 		W = zeros(N)
 		local i

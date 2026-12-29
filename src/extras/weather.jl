@@ -192,6 +192,12 @@ ecmwf(:forecast, vars=["10u", "2t"])
 function ecmwf(source::Symbol=:reanalysis; filename="", cb::Bool=false, dataset="", params::Union{AbstractString, Vector{String}}="", key::String="", url::String="", wait=1.0, levlist="", region="", format="netcdf", dryrun=false, verbose::Bool=true, kw...)
 
 	(source == :forecast) && return ecmwf_fc(; filename=filename, levlist=levlist, dryrun=dryrun, kw...)
+	invokelatest(_ecmwf, string(filename), cb, string(dataset), isa(params, Vector) ? join(params, '\n') : string(params), isa(params, Vector), key, url,
+	       Float64(wait), levlist, region, string(format), dryrun == 1, verbose)
+end
+function _ecmwf(filename::String, cb::Bool, dataset::String, params::String, vec_params::Bool, key::String, url::String, wait::Float64,
+                @nospecialize(levlist), @nospecialize(region), format::String, dryrun::Bool, verbose::Bool)
+	# 'params' is a string that when VEC_PARAMS is true had the elements of a vector of strings joined.
 
 	function cdsapikey()::Tuple{String, String}
 		# Get the API key and URL from the ~/.cdsapirc file
@@ -269,8 +275,7 @@ function ecmwf(source::Symbol=:reanalysis; filename="", cb::Bool=false, dataset=
 		!contains(tcb, "variable\"") && error("Clipboard does not contain a valid API request code")
 		body, _dataset = parse_request(tcb)
 	else
-		if isa(params, Vector)
-			params = join(params, '\n')
+		if (vec_params)
 			if (levlist != "")		# Pressure levels are provided
 				pr = getdtp(levlist, "1000");	(pr === nothing) && error("Unknown type for 'levlist'")
 				sp = @sprintf("\"pressure_level\": [\"%s\"],\n", pr)
@@ -339,9 +344,8 @@ function ecmwf(source::Symbol=:reanalysis; filename="", cb::Bool=false, dataset=
 end
 
 # ---------------------------------------------------------------------------------------------------------------
-function ecmwf_fc(; filename="", levlist="", kw...)
-
-	d = KW(kw)
+ecmwf_fc(; filename="", levlist="", kw...) = invokelatest(_ecmwf_fc, string(filename), levlist, KW(kw))
+function _ecmwf_fc(filename::String, @nospecialize(levlist), d::Dict{Symbol,Any})
 
 	function which_name(d::Dict, thisvar::String, name::String, filename::AbstractString, EXT::String)::String
 		# Select which name to use for saving the file. NAME is the composed (long) name. The others are user choices.

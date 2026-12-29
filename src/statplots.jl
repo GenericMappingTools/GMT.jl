@@ -588,25 +588,31 @@ end
 # ----------------------------------------------------------------------------------------------------------
 function violin(data::Union{Vector{Vector{T}}, AbstractMatrix{T}}; first::Bool=true, pos=Vector{Float64}(),
                 nbins::Integer=100, bins=Vector{Float64}(), bandwidth=nothing, groupwidth=0.75, kernel::StrSymb="normal", kwargs...) where T
-
+	invokelatest(_violin, data, first, asvec64(pos), Int(nbins), asvec64(bins), (bandwidth === nothing) ? NaN : Float64(bandwidth), string(kernel), Float64(groupwidth), KW(kwargs))
+end
+function _violin(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, d::Dict{Symbol,Any})
+	# The NaN in 'bandwidth' means it was not given
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
-	scatter = (find_in_kwargs(kwargs, [:scatter])[1] !== nothing)
-	isVert  = (find_in_kwargs(kwargs, [:horizontal :hbar])[1] === nothing) ? true : false	# Can't delete here
-	Dv, Ds, xc = helper1_violin(data, pos; groupwidth=groupwidth, nbins=nbins, bins=bins, bandwidth=bandwidth,
+	scatter = (is_in_dict(d, [:scatter]) !== nothing)
+	isVert  = (is_in_dict(d, [:horizontal :hbar]) === nothing) ? true : false	# Can't delete here
+	Dv, Ds, xc = helper1_violin(data, pos; groupwidth=groupwidth, nbins=nbins, bins=bins, bandwidth=isnan(bandwidth) ? nothing : bandwidth,
                                 kernel=kernel, scatter=scatter, isVert=isVert)
-	helper2_violin(Dv, Ds, data, xc, 1, true, first, isVert, Int[], KW(kwargs))
+	helper2_violin(Dv, Ds, data, xc, 1, true, first, isVert, Int[], d)
 end
 
 # ------------ For groups ----------------------------------------------------------------------------------
 function violin(data::Array{<:Real,3}; pos=Vector{Float64}(), nbins::Integer=100, first::Bool=true,
 	            bins=Vector{Float64}(), bandwidth=nothing, kernel::StrSymb="normal", groupwidth=0.75, ccolor=false, kwargs...)
+	invokelatest(_violin_grp, data, first, asvec64(pos), Int(nbins), asvec64(bins), (bandwidth === nothing) ? NaN : Float64(bandwidth), string(kernel), Float64(groupwidth), ccolor == 1, KW(kwargs))
+end
+function _violin_grp(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
 
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
-	scatter = (find_in_kwargs(kwargs, [:scatter])[1] !== nothing)
-	isVert = (find_in_kwargs(kwargs, [:horizontal :hbar])[1] === nothing) ? true : false
+	scatter = (is_in_dict(d, [:scatter]) !== nothing)
+	isVert = (is_in_dict(d, [:horizontal :hbar]) === nothing) ? true : false
 	D3 = Vector{GMTdataset{Float64,2}}(undef, size(data,2)*size(data,3))
 	Ds = (scatter) ? Vector{GMTdataset{Float64,2}}(undef, length(D3)) : [GMTdataset()]
-	split = (find_in_kwargs(kwargs, [:split])[1] !== nothing)
+	split = (is_in_dict(d, [:split]) !== nothing)
 	(split && size(data,3) != 2) && (split=false; @warn("The split method requires groups of two violins only. Ignoring."))
 
 	n, m, N_grp = 0, 0, size(data,3)
@@ -616,21 +622,24 @@ function violin(data::Array{<:Real,3}; pos=Vector{Float64}(), nbins::Integer=100
 	for nig = 1:N_grp								# Loop over each element in the group
 		_split = (split) ? nig : 0
 		Dv, _D, xc = helper1_violin(Base.invokelatest(view, data,:,:,nig), pos, offs[nig]*boxspacing, N_grp;
-		                            groupwidth=groupwidth, nbins=nbins, bins=bins, bandwidth=bandwidth, kernel=kernel, scatter=scatter, split=_split, isVert=isVert)
+		                            groupwidth=groupwidth, nbins=nbins, bins=bins, bandwidth=isnan(bandwidth) ? nothing : bandwidth, kernel=kernel, scatter=scatter, split=_split, isVert=isVert)
 		for k = 1:size(data,2)  D3[n+=1] = Dv[k]  end	# Loop over number of groups
 		(scatter) && for k = 1:size(data,2)  Ds[m+=1] = _D[k]  end		# Store the scatter pts
 	end
-	helper2_violin(D3, Ds, data, xc, N_grp, ccolor, first, isVert, Int[], KW(kwargs))	# House keeping and call the plot funs
+	helper2_violin(D3, Ds, data, xc, N_grp, ccolor, first, isVert, Int[], d)	# House keeping and call the plot funs
 end
 
 # ----------------------------------------------------------------------------------------------------------
 function violin(data::Vector{Vector{Vector{T}}}; pos=Vector{Float64}(), nbins::Integer=100,
 	            first::Bool=true, bins=Vector{Float64}(), bandwidth=nothing, kernel::StrSymb="normal", groupwidth=0.75, ccolor=false, kwargs...) where T
+	invokelatest(_violin_vvv, data, first, asvec64(pos), Int(nbins), asvec64(bins), (bandwidth === nothing) ? NaN : Float64(bandwidth), string(kernel), Float64(groupwidth), ccolor == 1, KW(kwargs))
+end
+function _violin_vvv(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
 
 	(!isempty(pos) && length(pos) != length(data)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
-	scatter = (find_in_kwargs(kwargs, [:scatter])[1] !== nothing)
-	isVert  = (find_in_kwargs(kwargs, [:horizontal :hbar])[1] === nothing) ? true : false
-	split   = (find_in_kwargs(kwargs, [:split])[1] !== nothing)
+	scatter = (is_in_dict(d, [:scatter]) !== nothing)
+	isVert  = (is_in_dict(d, [:horizontal :hbar]) === nothing) ? true : false
+	split   = (is_in_dict(d, [:split]) !== nothing)
 
 	N_in_each_grp = length.(data[:])					# Vec with the N elements in each group
 	N_grp = length(N_in_each_grp)
@@ -648,13 +657,13 @@ function violin(data::Vector{Vector{Vector{T}}}; pos=Vector{Float64}(), nbins::I
 		(_split != 0) && (_x = fill(mean(_x), length(_x)))		# Pass in the central position
 
 		Dv, _D, = helper1_violin(data[nig], _x, 0., N_in_this_grp; groupwidth=groupwidth, nbins=nbins, bins=bins,
-		                         bandwidth=bandwidth, kernel=kernel, scatter=scatter, split=_split, isVert=isVert, swing=true)
+		                         bandwidth=isnan(bandwidth) ? nothing : bandwidth, kernel=kernel, scatter=scatter, split=_split, isVert=isVert, swing=true)
 		for k = 1:length(data[nig])  D3[n+=1] = Dv[k]  end	# Loop over number of groups
 		(scatter) && for k = 1:length(data[nig])  Ds[m+=1] = _D[k]  end		# Store the scatter pts
 	end
 	set_dsBB!(D3, false)		# Set the global BB
 	set_dsBB!(Ds, false)
-	helper2_violin(D3, Ds, data, 1:N_grp, N_grp, ccolor, first, isVert, N_in_each_grp, KW(kwargs))
+	helper2_violin(D3, Ds, data, 1:N_grp, N_grp, ccolor, first, isVert, N_in_each_grp, d)
 end
 
 # ----------------------------------------------------------------------------------------------------------
@@ -994,7 +1003,8 @@ Examples:
     qqplot(randn(100), show=true)
 
 """
-function qqplot(@nospecialize(x), @nospecialize(y); qqline=:identity, first=true, kwargs...)
+qqplot(@nospecialize(x), @nospecialize(y); qqline=:identity, first=true, kwargs...) = invokelatest(_qqplot, x, y, Symbol(qqline), first == 1, KW(kwargs))
+function _qqplot(@nospecialize(x), @nospecialize(y), qqline::Symbol, first::Bool, d::Dict{Symbol,Any})
 	!(qqline in (:identity, :fit, :fitrobust, :quantile, :none)) &&
 		throw(ArgumentError("valid values for qqline are :identity, :fit, :fitrobust or :none, but encountered " * repr(qqline)))
 	qx, qy = qqbuild(x, y)
@@ -1015,7 +1025,6 @@ function qqplot(@nospecialize(x), @nospecialize(y); qqline=:identity, first=true
 
 	# Because the plot with the points and the line are actually two plots and we have only one "kwargs"
 	# we must do some fishing and conditionaly set some defaults.
-	d = KW(kwargs)
 	(first && is_in_dict(d, [:aspect]) === nothing) && (d[:aspect] = :equal)
 	do_show = ((val = find_in_dict(d, [:show])[1]) !== nothing && val != 0)
 
@@ -1026,7 +1035,7 @@ function qqplot(@nospecialize(x), @nospecialize(y); qqline=:identity, first=true
 			t::Vector{Float64} = round_wesn([xs..., extrema(qy)...])
 			d[:R] = @sprintf("%.12g/%.12g/%.12g/%.12g", t[1], t[2], t[3], t[4])
 		end
-		lines("", [xs ys]; first=first, d...)		# Plot the line
+		common_plot_xyz("", mat2ds([xs ys]), "lines", first, false, copy(d))		# Plot the line
 		is_in_dict(d, [:aspect :xaxis :yaxis :axis2 :xaxis2 :yaxis2 :title :subtitle :xlabel :ylabel :xticks :yticks], del=true)
 		delete!(d, [[:R, :region, :limits], [:W, :pen], [:B, :frame, :axes, :axis]])
 		first = false

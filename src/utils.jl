@@ -8,6 +8,19 @@ skipnan(itr) = Iterators.filter(el->isfinite(el), itr)
 
 pow(b,e)  = b ^ e
 
+# Used by the tiny stubs that receive a variety of types but must send only concrete types to the functions that do the work.
+# Input is returned as is (no copy) when it already has the wished type.
+function asvec64(@nospecialize(x))::Vector{Float64}
+	isa(x, Vector{Float64}) ? x : isa(x, Real) ? [Float64(x)] : isa(x, AbstractArray) ? vec(Array{Float64}(x)) : Float64[Float64(v) for v in x]
+end
+function ds64(@nospecialize(D))::GMTdataset{Float64,2}
+	isa(D, GMTdataset{Float64,2}) ? D : mat2ds(Matrix{Float64}(D.data), D)
+end
+function asmat64(@nospecialize(x))::Matrix{Float64}
+	isa(x, GMTdataset) && (x = x.data)
+	isa(x, Matrix{Float64}) ? x : Matrix{Float64}(x)
+end
+
 """
 	funcurve(f::Function, lims, n=100)::Tuple{Vector{Float64}, Vector{Float64}}
 

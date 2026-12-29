@@ -259,8 +259,9 @@ surface with radius `r` at each iteration.
 A two elements vector of GMTdataset where first contains the vertices and the second
 the indices that define the faces.
 """
-function sphere(r=1; n=1, radius=1.0, center=(0.0, 0.0, 0.0))::GMTfv
-	_r::Float64 = (radius != 1.0) ? radius : r		# If spelled, the `radius` kwarg take precedence
+sphere(r=1; n=1, radius=1.0, center=(0.0, 0.0, 0.0))::GMTfv =	# If spelled, the `radius` kwarg take precedence
+	_sphere(Float64((radius != 1.0) ? radius : r), Int(n), asvec64(center))
+function _sphere(_r::Float64, n::Int, center::Vector{Float64})::GMTfv
 	o::Matrix{Float64} = [center[1] center[2] center[3]]
 
 	FV = icosahedron(_r)	# Can't use the center here because subTriSplit() screws it up
@@ -407,33 +408,34 @@ Extrude the Swisserland
 	viz(FV)
 ```
 """
-function extrude(shape::Matrix{<:AbstractFloat}, h; base=0.0, closed=true)::GMTfv
+extrude(shape::Matrix{<:Real}, h; base=0.0, closed=true)::GMTfv = _extrude(asmat64(shape), Float64(h), Float64(base), closed == 1)
+function _extrude(shape::Matrix{Float64}, h::Float64, base::Float64, closed::Bool)::GMTfv
 	np = size(shape, 1)
 	if (size(shape, 2) < 3)			# 2D polygon
-		V = [shape fill(convert(eltype(shape), base), np); shape fill(convert(eltype(shape), h+base), np)]
+		V = [shape fill(base, np); shape fill(h+base, np)]
 	else
-		V = [shape; shape .+ [0 0 convert(eltype(shape), h)]]
+		V = [shape; shape .+ [0 0 h]]
 	end
 
 	if (h * facenorm(shape, normalize=false)[3] > 0)  v1, v2, f2, f4 = np:-1:1, np+1:2np,    1,  np		# Normal is pointing up
 	else                                              v1, v2, f2, f4 = 1:np,    2np:-1:np+1, np, 1		# Normal is pointing down
 	end
 
-	if (closed == 1)  F = [reshape([v1;], 1, :), zeros(Int, np-1, 5), reshape([v2;], 1, :)]
+	if (closed)       F = [reshape([v1;], 1, :), zeros(Int, np-1, 5), reshape([v2;], 1, :)]
 	else              F = [zeros(Int, np-1, 5)]
 	end
-	iF = (closed == 1) ? 2 : 1		# Index of the faces vector that will contain the vertical faces
+	iF = (closed) ? 2 : 1		# Index of the faces vector that will contain the vertical faces
 	for n = 1:np-1					# Create vertical faces
 		F[iF][n, 1], F[iF][n, 2], F[iF][n, 3], F[iF][n, 4], F[iF][n, 5] = n, n+f2, n+np+1, n+f4, n
 	end
-	FV = fv2fv(F, V; bfculling=(closed == 1))
-	(closed == 1) && (FV.isflat = [true, false, true])
+	FV = fv2fv(F, V; bfculling=closed)
+	(closed) && (FV.isflat = [true, false, true])
 	return FV
 end
 
 # ----------------------------------------------------------------------------
 function extrude(shape::GMTdataset, h; base=0.0, closed=true)::GMTfv
-	FV = extrude(shape.data, h; base=base, closed=closed)
+	FV = _extrude(asmat64(shape), Float64(h), Float64(base), closed == 1)
 	copyrefA2B!(shape, FV)
 	return FV
 end
@@ -442,7 +444,7 @@ end
 function extrude(shape::Vector{<:GMTdataset}, h; base=0.0, closed=true)::Vector{GMTfv}
 	FV = Vector{GMTfv}(undef, numel(shape))
 	for k = 1:numel(shape)
-		FV[k] = extrude(shape[k].data, h; base=base, closed=closed)
+		FV[k] = _extrude(asmat64(shape[k]), Float64(h), Float64(base), closed == 1)
 	end
 	copyrefA2B!(shape[1], FV[1])
 	return FV
@@ -509,7 +511,10 @@ Create an ellipse in 2D or 3D space.
 ### Returns
 - `xyz`: A matrix of points defining the ellipse, with each row representing a point in 3D space.
 """
-function ellipse3D(a=1.0, b=a; center=(0.0, 0.0, 0.0), ang1=0.0, ang2=360.0, rot=0.0, e=0.0, f=0.0, plane=:xy, is2D=false, np=72)
+ellipse3D(a=1.0, b=a; center=(0.0, 0.0, 0.0), ang1=0.0, ang2=360.0, rot=0.0, e=0.0, f=0.0, plane=:xy, is2D=false, np=72) =
+	_ellipse3D(Float64(a), Float64(b), asvec64(center), Float64(ang1), Float64(ang2), Float64(rot), Float64(e), Float64(f), Symbol(plane), is2D == 1, Int(np))
+function _ellipse3D(a::Float64, b::Float64, center::Vector{Float64}, ang1::Float64, ang2::Float64, rot::Float64, e::Float64, f::Float64,
+                    plane::Symbol, is2D::Bool, np::Int)::Matrix{Float64}
 	@assert 0 <= e < 1 "Excentricity must be between in the interval [0 1["
 	!(plane == :xy || plane == :xz || plane == :yz) && error("The keyword `plane` must be one of :xy, :xz or :yz")
 	ang1 *= pi/180;		ang2 *= pi/180
@@ -636,7 +641,10 @@ FV = revolve(curve)
 viz(FV, pen=0)
 ```
 """
-function revolve(curve; extent=360.0, ang1=0.0, ang2=360.0, dir=:positive, n=[0.0,0.0,1.0], n_steps::Int=0, closed=false, type=:quad)
+revolve(curve; extent=360.0, ang1=0.0, ang2=360.0, dir=:positive, n=[0.0,0.0,1.0], n_steps::Int=0, closed=false, type=:quad) =
+	_revolve(asmat64(curve), Float64(extent), Float64(ang1), Float64(ang2), Symbol(dir), asvec64(n), n_steps, closed == 1, Symbol(type))
+function _revolve(curve::Matrix{Float64}, extent::Float64, ang1::Float64, ang2::Float64, dir::Symbol, n::Vector{Float64}, n_steps::Int,
+                  closed::Bool, type::Symbol)::GMTfv
 
 	n_pts = size(curve,1)
 
@@ -683,12 +691,12 @@ function revolve(curve; extent=360.0, ang1=0.0, ang2=360.0, dir=:positive, n=[0.
 	end
 
 	surf_ini = surf_fim = nothing
-	if (closed == 1)
+	if (closed)
 		surf_ini = reshape(1:n_pts, 1, n_pts)		# So stupid way of creating a row matrix
 		surf_fim = surf_ini .+ (length(X) - n_pts)
 	end
 
-	surf2fv(X, Y, Z; type=type, bfculling=(closed == 1), top=surf_fim, bottom=surf_ini)	# bot -> FV.faces[1]; top -> FV.faces[end]
+	surf2fv(X, Y, Z; type=type, bfculling=closed, top=surf_fim, bottom=surf_ini)	# bot -> FV.faces[1]; top -> FV.faces[end]
 end
 
 
@@ -721,7 +729,8 @@ FV = loft(C1, C2);
 viz(FV, pen=0)
 ```
 """
-function loft(C1, C2; n_steps::Int=0, closed=true, type=:quad)
+loft(C1, C2; n_steps::Int=0, closed=true, type=:quad) = _loft(asmat64(C1), asmat64(C2), n_steps, closed == 1, Symbol(type))
+function _loft(C1::Matrix{Float64}, C2::Matrix{Float64}, n_steps::Int, closed::Bool, type::Symbol)::GMTfv
 	@assert size(C1) == size(C2) "C1 and C2 curves must have the same number of elements."
 
 	function linA2B(A, B, n)	# Linear interpolate vector of components (x,y or z) from A to B
@@ -747,12 +756,12 @@ function loft(C1, C2; n_steps::Int=0, closed=true, type=:quad)
 	Z = linA2B(view(C1, :, 3), view(C2, :, 3), n_steps)
 
 	top = bot = nothing
-	if (closed == 1)
+	if (closed)
 		bot = reshape(1:size(X,1), 1, size(X,1))		# So stupid way of creating a row matrix
 		top = bot .+ (length(X) - size(X,1))
 	end
 
-	surf2fv(X, Y, Z; type=type, bfculling=(closed != 1), top=top, bottom=bot)
+	surf2fv(X, Y, Z; type=type, bfculling=!closed, top=top, bottom=bot)
 end
 
 

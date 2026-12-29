@@ -29,12 +29,12 @@ an image is `show`(n) or saved.
 
 This function can be called alone, e.g. `theme("dark")` or as an option in the `plot()` module.
 """
-function theme(name="modern"; kwargs...)
+theme(name="modern"; kwargs...) = _theme(string(name), KW(kwargs))
+function _theme(_name::String, d::Dict{Symbol,Any})
 	# Provide the support for themes
 
 	(!isa(G_API[], Ptr{Nothing}) || G_API[] == C_NULL) && (G_API[] = GMT_Create_Session("GMT.jl", 2, GMT_SESSION_BITFLAGS))
 
-	d = KW(kwargs)
 	font::String = hlp_desnany_str(d, [:font])
 	bg_color::String = hlp_desnany_str(d, [:bg_color])
 	color::String = hlp_desnany_str(d, [:fg_color])
@@ -43,7 +43,6 @@ function theme(name="modern"; kwargs...)
 	DEF_FIG_AXES[]  = DEF_FIG_AXES_BAK		# So that we always start with the defaults
 	DEF_FIG_AXES3[] = DEF_FIG_AXES3_BAK
 
-	_name::String = string(name)
 	if (_name == "classic")
 		theme_classic()
 	else
