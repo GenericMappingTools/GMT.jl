@@ -233,7 +233,7 @@ function kmeans(X::Union{GMTdataset, Matrix{<:Real}}, k=3; seeds=nothing, maxite
 	for n = 1:numel(classes)
 		ind = (idx .== classes[n])
 		txt = has_text ? X.text[ind] : String[]
-		Dv[n] = mat2ds(X[ind, :], txtcol=txt, colnames=colnames, geom=wkbPoint)
+		Dv[n] = mat2ds(Matrix{Float64}(X[ind, :]), txtcol=txt, colnames=colnames, geom=wkbPoint)
 		Dv[n].comment = ["kmeans-class = $(classes[n]); centers = $(round.(centers[classes[n],:], digits=4))"]
 	end
 	return Dv
