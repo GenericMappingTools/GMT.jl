@@ -1261,7 +1261,7 @@ function recompute_R_4bars!(cmd::String, opt_R::String, arg1)
 	opt_S == "" && return cmd				# Nothing to do
 	sub_b = ((ind = findfirst("+", opt_S)) !== nothing) ? opt_S[ind[1]:end] : ""	# The +Base modifier
 	(sub_b != "") && (opt_S = opt_S[1:ind[1]-1])# Strip it because we need to (re)find Bar width
-	bw = (isletter(opt_S[end])) ? parse(Float64, opt_S[3:end-1]) : parse(Float64, opt_S[2:end])	# Bar width
+	bw = parse(Float64, opt_S[2:end-isletter(opt_S[end])])		# Bar width. (opt_S is "b<width>[unit]")
 	#info::Vector{Float64} = vec(gmt("gmtinfo -C", arg1).data)	# FORCES RECOMPILE
 	info::Vector{Float64} = (isa(arg1, Vector)) ? arg1[1].ds_bbox[1:4] : arg1.ds_bbox[1:4]
 	dx::Float64 = (info[2] - info[1]) * 0.005 + bw/2;

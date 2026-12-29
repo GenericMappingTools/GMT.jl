@@ -298,6 +298,7 @@
 	println("	BARPLOT")
 	bar(sort(randn(10)), G=0, B=:a)
 	bar(rand(20),bar=(width=0.5,), Vd=dbg2)
+	@test contains(bar([1. 1; 2 2; 3 1], width=1, Vd=dbg2), "-Sb1u")
 	bar!(rand(20),bar=(width=0.5,), Vd=dbg2)
 	bar(1:20,  rand(20),bar=(width=0.5,), Vd=dbg2)
 	bar!(1:20, rand(20),bar=(width=0.5,), Vd=dbg2)
