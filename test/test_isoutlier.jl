@@ -8,4 +8,5 @@
 	x = -50.0:50;y = x / 50 .+ 3 .+ 0.25 * rand(length(x)); y[[30,50,60]] = [4,-3,6];
 	isoutlier([x y], width=5);
 	isoutlier([x y], threshold=0.1);
+	@test isoutlier(y, threshold=[1, 99]) == isoutlier(y, threshold=1)
 end
