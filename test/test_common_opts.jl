@@ -251,6 +251,8 @@
 	GMT.mat2img(img16, histo_bounds=[8440 13540]);
 	GMT.mat2img(img16, histo_bounds=[8440 13540 800 20000 1000 30000]);
 	GMT.mat2img(rand(UInt16,32,32,3),stretch=:auto);
+	GMT.mat2img(img16, histo_bounds=(0.1, 0.4));
+	@test GMT.mat2img(rand(8,8), cmap=:jet).n_colors == 256
 	I = GMT.mat2img(img16, I)
 	slicecube(I, 2)
 	I = GMT.mat2img(rand(8,8), clim=[50, 200])

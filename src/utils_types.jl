@@ -1491,7 +1491,7 @@ function _mat2img_u16(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}
 		if (is_auto)
 			vals = [find_histo_limits(mat)...]	# Out is a tuple, convert to vector
 		elseif (isa(vals, Tuple))	# Shit is that we must tell from [v1 v2] and (tresh1, tresh2)
-			vals = [find_histo_limits(mat, thresholds=(Float64(vals[1]),Float64(vals[2])))...]
+			vals = [find_histo_limits(mat, (Float64(vals[1]),Float64(vals[2])))...]
 		end
 		len::Int = length(vals)
 
@@ -1564,6 +1564,8 @@ function _mat2img_float(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float6
 		for k in eachindex(img)  if (img[k] > clim[2])  img[k] = clim[2]  end  end
 	end
 	is_transp = isa(mat, GItype) ? ((mat.layout[2] == 'R') ? true : false) : false
+	# With grids a CPT name is dealt with grd2cpt. Here the image is already in the [0 255] interval.
+	(!isa(mat, GMTgrid) && (isa(cmap, Symbol) || isa(cmap, String))) && (cmap = makecpt(C=cmap, T="0/256/1"))
 	if (!isa(mat, GMTgrid) && GI !== nothing)
 		I = mat2img(img, GI)
 		if (!isempty(cmap))  I.colormap, I.labels, I.n_colors = cpt2cmap(cmap)
