@@ -48,7 +48,7 @@ function polygonlevels(D::Vector{<:GMTdataset}, user_ids::VecOrMat{<:AbstractStr
 	any(inds) && (user_ids = isa(user_ids, Matrix) ? user_ids[.!inds,:] : user_ids[.!inds])
 	invokelatest(_polygonlevels, D, String.(user_ids), asvec64(_vals), KW(kw))
 end
-function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Vector{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::Vector{Float64}
+Base.@nospecializeinfer function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Vector{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::Vector{Float64}
 	@assert((n_user_ids = length(user_ids)) == length(vals))
 	((val = find_in_dict(d, [:att :attrib :attribute])[1]) === nothing) && error("Must provide the `attribute` NAME.")
 	att::String = string(val)
@@ -77,7 +77,7 @@ function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Vector
 	return zvals
 end
 
-function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Matrix{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::Vector{Float64}
+Base.@nospecializeinfer function _polygonlevels(@nospecialize(D::Vector{<:GMTdataset}), user_ids::Matrix{String}, vals::Vector{Float64}, d::Dict{Symbol,Any})::Vector{Float64}
 	@assert((n_user_ids = size(user_ids,1)) == length(vals))
 	((val = find_in_dict(d, [:att :attrib :attribute])[1]) === nothing) && error("Must provide the `attribute(s)` NAME.")
 	att::Vector{String} = isa(val, StrSymb) ? [string(val)] : [string(v) for v in val]
@@ -215,7 +215,7 @@ Or `nothing` if the query results in an empty GMTdataset
     D = filter(D, _region="(-8.0, -7.0, 37.0, 38.0)", _nps=100);
 """
 getbyattrib(D::Vector{<:GMTdataset}, ind_::Bool; kw...)::Vector{Int} = invokelatest(_getbyattrib, D, collect(Symbol, keys(kw)), collect(Any, values(kw)))
-function _getbyattrib(@nospecialize(D::Vector{<:GMTdataset}), ky_in::Vector{Symbol}, v::Vector{Any})::Vector{Int}
+Base.@nospecializeinfer function _getbyattrib(@nospecialize(D::Vector{<:GMTdataset}), ky_in::Vector{Symbol}, v::Vector{Any})::Vector{Int}
 	# KY_IN and V are the keywords and their values. Not in a Dict because the first one has a special role, so order matters.
 	# This method does the work but it's not the one normally used by the public.
 	# It returns the indices of the selected segments.

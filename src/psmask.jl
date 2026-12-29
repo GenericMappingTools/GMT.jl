@@ -123,7 +123,7 @@ const MaskType = Union{GMTgrid, GMTimage, AbstractMatrix{Bool}, BitMatrix, Abstr
 
 # ---------------------------------------------------------------------------------------------------
 # Apply a mask array to a GMTgrid: where mask is true/1/255, set grid value to `value`.
-function mask(G::GMTgrid, @nospecialize(M::MaskType), value::Real=NaN)
+Base.@nospecializeinfer function mask(G::GMTgrid, @nospecialize(M::MaskType), value::Real=NaN)
 	isnan(value) && !(eltype(G.z) <: AbstractFloat) && error("Cannot use NaN as mask value for a grid of type $(eltype(G.z)). Provide a numeric value.")
 	sz = (size(G,1), size(G,2))
 	_mask_size_check(M, sz)
@@ -137,7 +137,7 @@ end
 # Apply a mask array to a GMTimage: where mask is true/1/255, set pixel to `value`.
 # `value` can be a single number (applied to all bands) or an RGB tuple/vector for color images.
 # When `alpha=true`, masked regions become transparent (alpha channel) instead of being painted.
-function mask(I::GMTimage, @nospecialize(M::MaskType), value=UInt8(0); alpha::Bool=false)
+Base.@nospecializeinfer function mask(I::GMTimage, @nospecialize(M::MaskType), value=UInt8(0); alpha::Bool=false)
 	sz = (size(I,1), size(I,2))
 	_mask_size_check(M, sz)
 	msk = _to_bool_mask(M)

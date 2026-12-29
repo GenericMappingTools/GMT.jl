@@ -195,7 +195,7 @@ function ecmwf(source::Symbol=:reanalysis; filename="", cb::Bool=false, dataset=
 	invokelatest(_ecmwf, string(filename), cb, string(dataset), isa(params, Vector) ? join(params, '\n') : string(params), isa(params, Vector), key, url,
 	       Float64(wait), levlist, region, string(format), dryrun == 1, verbose)
 end
-function _ecmwf(filename::String, cb::Bool, dataset::String, params::String, vec_params::Bool, key::String, url::String, wait::Float64,
+Base.@nospecializeinfer function _ecmwf(filename::String, cb::Bool, dataset::String, params::String, vec_params::Bool, key::String, url::String, wait::Float64,
                 @nospecialize(levlist), @nospecialize(region), format::String, dryrun::Bool, verbose::Bool)
 	# 'params' is a string that when VEC_PARAMS is true had the elements of a vector of strings joined.
 
@@ -345,7 +345,7 @@ end
 
 # ---------------------------------------------------------------------------------------------------------------
 ecmwf_fc(; filename="", levlist="", kw...) = invokelatest(_ecmwf_fc, string(filename), levlist, KW(kw))
-function _ecmwf_fc(filename::String, @nospecialize(levlist), d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _ecmwf_fc(filename::String, @nospecialize(levlist), d::Dict{Symbol,Any})
 
 	function which_name(d::Dict, thisvar::String, name::String, filename::AbstractString, EXT::String)::String
 		# Select which name to use for saving the file. NAME is the composed (long) name. The others are user choices.

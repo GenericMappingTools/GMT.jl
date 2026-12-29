@@ -263,7 +263,7 @@ function boxplot(data::Union{Vector{Vector{T}}, AbstractMatrix{T}}; pos=Vector{F
                  first::Bool=true, kwargs...) where T
 	_boxplot_10(data, pos, first, KW(kwargs))
 end
-function _boxplot_10(@nospecialize(data), @nospecialize(pos), first::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _boxplot_10(@nospecialize(data), @nospecialize(pos), first::Bool, d::Dict{Symbol,Any})
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
 	d, isVert, _fill, showOL, OLcmd, w = helper1_boxplot(d)
 	D, Dol = helper2_boxplot(data, pos, w, 0.0, _fill, showOL, isVert)	# Two GMTdataset's. Second may be empty
@@ -284,7 +284,7 @@ function boxplot(data::Array{T,3}; pos=Vector{Float64}(), first::Bool=true,
                  groupwidth=0.75, ccolor=false, kwargs...) where T
 	_boxplot_11(data, pos, first, Float64(groupwidth), ccolor==1, KW(kwargs))
 end
-function _boxplot_11(@nospecialize(data), pos::Vector{Float64}, first::Bool, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _boxplot_11(@nospecialize(data), pos::Vector{Float64}, first::Bool, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
 
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
 	d, isVert, _fill, showOL, OLcmd, w = helper1_boxplot(d)
@@ -326,7 +326,7 @@ function boxplot(data::Vector{Vector{Vector{T}}}; pos=Vector{Float64}(), first::
                  groupwidth=0.75, ccolor=false, kwargs...) where T
 	_boxplot_12(data, pos, first, Float64(groupwidth), ccolor==1, KW(kwargs))
 end
-function _boxplot_12(@nospecialize(data), @nospecialize(pos), first::Bool, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _boxplot_12(@nospecialize(data), @nospecialize(pos), first::Bool, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
 
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
 	d, isVert, _fill, showOL, OLcmd, w = helper1_boxplot(d)
@@ -364,7 +364,7 @@ function _boxplot_12(@nospecialize(data), @nospecialize(pos), first::Bool, group
 end
 
 # ----------------------------------------------------------------------------------------------------------
-function helper3_boxplot(d::Dict{Symbol,Any}, @nospecialize(D), @nospecialize(Dol), first::Bool, isVert::Bool, showOL::Bool, @nospecialize(OLcmd), @nospecialize(n4t), isGroup::Bool=false, allvar::Bool=false)
+Base.@nospecializeinfer function helper3_boxplot(d::Dict{Symbol,Any}, @nospecialize(D), @nospecialize(Dol), first::Bool, isVert::Bool, showOL::Bool, @nospecialize(OLcmd), @nospecialize(n4t), isGroup::Bool=false, allvar::Bool=false)
 	i1,i2,i3,i4 = (isVert) ? (1,2,5,12) : (5,12,3,4)
 	(first && (is_in_dict(d, [:R :region :limits]) === nothing)) &&
 		(d[:R] = isa(D, Vector) ? 
@@ -384,7 +384,7 @@ function helper3_boxplot(d::Dict{Symbol,Any}, @nospecialize(D), @nospecialize(Do
 end
 
 # ----------------------------------------------------------------------------------------------------------
-function plotcandles_and_showsep(d::Dict{Symbol,Any}, @nospecialize(D), first::Bool, isVert::Bool, @nospecialize(n4t), isGroup::Bool, allvar::Bool)
+Base.@nospecializeinfer function plotcandles_and_showsep(d::Dict{Symbol,Any}, @nospecialize(D), first::Bool, isVert::Bool, @nospecialize(n4t), isGroup::Bool, allvar::Bool)
 	# Plot the candle sticks and deal with the request separator for lines between groups.
 	# The ALLVAR case = true is when the groups may have different number of elements. D is then by group.
 	showSep = ((SEPcmd = find_in_dict(d, [:separator])[1]) !== nothing)
@@ -417,7 +417,7 @@ function parse_candle_outliers_par(OLcmd::NamedTuple)::Tuple{String, String, Str
 	                      arg2str(val,',') : "black"		# No line thickness because psxy adds one (0.5p)
 	marker, sz, color, mec
 end
-function parse_stats_separator_pen(d::Dict{Symbol,Any}, @nospecialize(SEPcmd))
+Base.@nospecializeinfer function parse_stats_separator_pen(d::Dict{Symbol,Any}, @nospecialize(SEPcmd))
 	# Get the pen used in te separators option
 	SEPcmd === nothing && return "0.5p"
 	d[:sp] = SEPcmd
@@ -590,7 +590,7 @@ function violin(data::Union{Vector{Vector{T}}, AbstractMatrix{T}}; first::Bool=t
                 nbins::Integer=100, bins=Vector{Float64}(), bandwidth=nothing, groupwidth=0.75, kernel::StrSymb="normal", kwargs...) where T
 	invokelatest(_violin, data, first, asvec64(pos), Int(nbins), asvec64(bins), (bandwidth === nothing) ? NaN : Float64(bandwidth), string(kernel), Float64(groupwidth), KW(kwargs))
 end
-function _violin(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _violin(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, d::Dict{Symbol,Any})
 	# The NaN in 'bandwidth' means it was not given
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
 	scatter = (is_in_dict(d, [:scatter]) !== nothing)
@@ -605,7 +605,7 @@ function violin(data::Array{<:Real,3}; pos=Vector{Float64}(), nbins::Integer=100
 	            bins=Vector{Float64}(), bandwidth=nothing, kernel::StrSymb="normal", groupwidth=0.75, ccolor=false, kwargs...)
 	invokelatest(_violin_grp, data, first, asvec64(pos), Int(nbins), asvec64(bins), (bandwidth === nothing) ? NaN : Float64(bandwidth), string(kernel), Float64(groupwidth), ccolor == 1, KW(kwargs))
 end
-function _violin_grp(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _violin_grp(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
 
 	(!isempty(pos) && length(pos) != size(data,2)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
 	scatter = (is_in_dict(d, [:scatter]) !== nothing)
@@ -634,7 +634,7 @@ function violin(data::Vector{Vector{Vector{T}}}; pos=Vector{Float64}(), nbins::I
 	            first::Bool=true, bins=Vector{Float64}(), bandwidth=nothing, kernel::StrSymb="normal", groupwidth=0.75, ccolor=false, kwargs...) where T
 	invokelatest(_violin_vvv, data, first, asvec64(pos), Int(nbins), asvec64(bins), (bandwidth === nothing) ? NaN : Float64(bandwidth), string(kernel), Float64(groupwidth), ccolor == 1, KW(kwargs))
 end
-function _violin_vvv(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _violin_vvv(@nospecialize(data), first::Bool, pos::Vector{Float64}, nbins::Int, bins::Vector{Float64}, bandwidth::Float64, kernel::String, groupwidth::Float64, ccolor::Bool, d::Dict{Symbol,Any})
 
 	(!isempty(pos) && length(pos) != length(data)) && error("Coordinate vector 'pos' must have same size as columns in 'data'")
 	scatter = (is_in_dict(d, [:scatter]) !== nothing)
@@ -784,7 +784,7 @@ function helper1_violin(data::Union{Vector{Vector{T}}, AbstractMatrix{T}}, x::Ve
 end
 
 # ----------------------------------------------------------------------------------------------------------
-function helper2_violin(@nospecialize(D), @nospecialize(Ds), @nospecialize(data), @nospecialize(xc), N_grp::Int, ccolor::Bool, first::Bool, isVert::Bool, N_in_each_grp::Vector{Int}, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function helper2_violin(@nospecialize(D), @nospecialize(Ds), @nospecialize(data), @nospecialize(xc), N_grp::Int, ccolor::Bool, first::Bool, isVert::Bool, N_in_each_grp::Vector{Int}, d::Dict{Symbol,Any})
 	# This piece of code is common to viloin(Matrix2D) and violin(Matrix3D)
 	# Ds is a GMTdataset with the scatter points or an empty one if no scatters.
 	# XC vector with the center positions (group centers in case of groups.)
@@ -882,7 +882,7 @@ function colorize_candles_violins(D::Vector{<:GMTdataset}, ng::Int, be::Abstract
 end
 
 # ----------------------------------------------------------------------------------------------------------
-function colorize_VecVecVec(@nospecialize(D), N_grp::Int, N_in_each_grp::Vector{Int}, ccolor::Bool, custom_colors::Vector{String}, type::String="box")
+Base.@nospecializeinfer function colorize_VecVecVec(@nospecialize(D), N_grp::Int, N_in_each_grp::Vector{Int}, ccolor::Bool, custom_colors::Vector{String}, type::String="box")
 	if (!ccolor)		# This was a diabolic case
 		# Ex: [[[11],[12]], [[21],[22],[23]], [[31],[32]]] ==> [[1,3,6], [2,4,7], [5]]
 		vv = [[1] for _ = 1:N_grp]						# Initialize a Vec{Vec{}} with [[1], [1], [1], ...]
@@ -1004,7 +1004,7 @@ Examples:
 
 """
 qqplot(@nospecialize(x), @nospecialize(y); qqline=:identity, first=true, kwargs...) = invokelatest(_qqplot, x, y, Symbol(qqline), first == 1, KW(kwargs))
-function _qqplot(@nospecialize(x), @nospecialize(y), qqline::Symbol, first::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _qqplot(@nospecialize(x), @nospecialize(y), qqline::Symbol, first::Bool, d::Dict{Symbol,Any})
 	!(qqline in (:identity, :fit, :fitrobust, :quantile, :none)) &&
 		throw(ArgumentError("valid values for qqline are :identity, :fit, :fitrobust or :none, but encountered " * repr(qqline)))
 	qx, qy = qqbuild(x, y)
@@ -1051,7 +1051,7 @@ function _qqplot(@nospecialize(x), @nospecialize(y), qqline::Symbol, first::Bool
 	common_plot_xyz("", mat2ds([qx qy]), "scatter", first, false, d)		# The scatter plot
 end
 
-function qqplot(@nospecialize(x); qqline=:identity, first=true, kwargs...)
+Base.@nospecializeinfer function qqplot(@nospecialize(x); qqline=:identity, first=true, kwargs...)
 	p = (.5:length(x)) ./ length(x)
 	y = sqrt(2) .* erfinv(2 .* p .- 1)
 	qqplot(x, y; qqline=qqline, first=first, kwargs...)
@@ -1152,7 +1152,7 @@ The `kwargs` may contain any option used in the `plot` module.
 Example:
     ecdfplot(randn(100), show=true)
 """
-function ecdfplot(@nospecialize(x::AbstractVector{<:Real}); first=true, kwargs...)
+Base.@nospecializeinfer function ecdfplot(@nospecialize(x::AbstractVector{<:Real}); first=true, kwargs...)
 	_x, y = ecdf(x)
 	stairs("", [_x y]; first=first, kwargs...)
 end
@@ -1205,7 +1205,7 @@ parallelplot!(cmd0::String; axeslabels::Vector{String}=String[], labels::Vector{
 	parplot_helper(cmd0, nothing, KW(kw); first=false, axeslabels=axeslabels, labels=labels, group=group, groupvar=string(groupvar), normalize=string(normalize))
 
 # ----------------------------------------------------------------------------------------------------------
-function parplot_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol, Any}; first::Bool=true, axeslabels::Vector{String}=String[],
+Base.@nospecializeinfer function parplot_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol, Any}; first::Bool=true, axeslabels::Vector{String}=String[],
                       labels::Vector{String}=String[], group::AbstractVector=AbstractVector[], groupvar::String="", normalize::String="range")
 	#d = KW(kwargs)
 	(cmd0 != "") && (arg1 = read_data(d, cmd0, "", arg1, " ", false, true)[2])	# Make sure we have the data here
@@ -1327,7 +1327,7 @@ function parplot_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol, Any};
 end
 
 # ----------------------------------------------------------------------------------------------------------
-function plot_bands_from_vecDS(D::Vector{<:GMTdataset}, d::Dict{Symbol,Any}, do_show, pen, @nospecialize(gnames))
+Base.@nospecializeinfer function plot_bands_from_vecDS(D::Vector{<:GMTdataset}, d::Dict{Symbol,Any}, do_show, pen, @nospecialize(gnames))
 	# This function is needed because of a GMT bug that screws the polygons when headers have -G
 	d[:show], isname = false, false
 	lw::String, lc::String, ls::String = break_pen(pen)
@@ -1345,7 +1345,7 @@ function plot_bands_from_vecDS(D::Vector{<:GMTdataset}, d::Dict{Symbol,Any}, do_
 end
 
 # ----------------------------------------------------------------------------------------------------------
-function normalizeArray(method::String, @nospecialize(A), bbox=Float64[])
+Base.@nospecializeinfer function normalizeArray(method::String, @nospecialize(A), bbox=Float64[])
 	# Matrix A should NOT contain NaNs
 	n_cols = size(A,2)
 	if (method == "range")		# rulers (columns) have independent minimum and maximum limits

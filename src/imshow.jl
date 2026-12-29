@@ -37,7 +37,7 @@ function imshow(arg1, x::AbstractVector{Float64}=Float64[], y::AbstractVector{Fl
 	(arg1 === nothing) && error("imshow: No data to display. 'arg1' is nothing.")
 	_imshow(arg1, x, y, KW(kw))
 end
-function _imshow(@nospecialize(arg1), x::AbstractVector{Float64}, y::AbstractVector{Float64}, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _imshow(@nospecialize(arg1), x::AbstractVector{Float64}, y::AbstractVector{Float64}, d::Dict{Symbol,Any})
 	# Take a 2D array of floats and turn it into a GMTgrid or if input is a string assume it's a file name
 	# In this later case try to figure if it's a grid or an image and act accordingly.
 

@@ -24,7 +24,7 @@ Or
 function gd2gmt(_dataset; band::Int=0, bands=Vector{Int}(), sds::Int=0, pad::Int=0, layout::String="", gridreg::Bool=true)::Union{GItype, GDtype}
 	_gd2gmt(_dataset, band, bands, sds, pad, layout, gridreg)
 end
-function _gd2gmt(@nospecialize(_dataset), band::Int, bands::Vector{Int}, sds::Int, pad::Int, layout::String, gridreg::Bool)
+Base.@nospecializeinfer function _gd2gmt(@nospecialize(_dataset), band::Int, bands::Vector{Int}, sds::Int, pad::Int, layout::String, gridreg::Bool)
 
 	(isa(_dataset, GMTgrid) || isa(_dataset, GMTimage) || isGMTdataset(_dataset)) && return _dataset
 
@@ -260,7 +260,7 @@ function gd2gmt(geom::Gdal.AbstractGeometry, proj::String="")::Union{GMTdataset,
 end
   
 # ---------------------------------------------------------------------------------------------------
-function gd2gmt(@nospecialize(dataset::Gdal.AbstractDataset), gridreg::Bool=true)
+Base.@nospecializeinfer function gd2gmt(@nospecialize(dataset::Gdal.AbstractDataset), gridreg::Bool=true)
 	# This method is for OGR formats only
 	(Gdal.GDALGetRasterCount(dataset.ptr) >= 1) && return gd2gmt(dataset; pad=0, gridreg=gridreg)
 
@@ -363,7 +363,7 @@ end
 # -------------------------------------------------------------------------------------------------------------
 # This function is made apart because XLS and CSVs have geometries and the calling function, as is,
 # would not be able to extract the data from the 'dataset'
-function helper_read_XLSCSV(@nospecialize(dataset))::GDtype
+Base.@nospecializeinfer function helper_read_XLSCSV(@nospecialize(dataset))::GDtype
 	if (get(POSTMAN[], "meteostat", "") != "")
 		delete!(POSTMAN[], "meteostat")
 		return read_meteostat(dataset)
@@ -496,7 +496,7 @@ by `grdinfo`. An unfortunate consequence of using either GMT or GDAL to inquire 
 function getregion(input; pad=0, xSize=0, ySize=0, gridreg::Bool=false, sds::Int=0, GMT=false)::NTuple{6, Float64}
 	_getregion(input, Int(pad), Int(xSize), Int(ySize), gridreg==1, sds, GMT==1)
 end
-function _getregion(@nospecialize(input), pad::Int, xSize::Int, ySize::Int, gridreg::Bool, sds::Int, GMT::Bool)::NTuple{6, Float64}
+Base.@nospecializeinfer function _getregion(@nospecialize(input), pad::Int, xSize::Int, ySize::Int, gridreg::Bool, sds::Int, GMT::Bool)::NTuple{6, Float64}
 	(GMT && isa(input, String)) && return vec(gmt_grdinfo_C(input).data)
 	dataset = gd2gmt_helper(input, sds; short=true)[1]
 	(xSize == 0) && (xSize = Gdal.width(dataset))

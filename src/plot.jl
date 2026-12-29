@@ -159,7 +159,7 @@ plotyy([1 1; 2 2], [1.5 1.5; 3 3], R="0.8/3/0/5", title="Ai", ylabel=:Bla, xlabe
 ```
 """
 plotyy(arg1, arg2; first=true, kw...) = invokelatest(_plotyy, arg1, arg2, first == 1, KW(kw))
-function _plotyy(@nospecialize(arg1), @nospecialize(arg2), first::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _plotyy(@nospecialize(arg1), @nospecialize(arg2), first::Bool, d::Dict{Symbol,Any})
 	(haskey(d, :xlabel)) ? (xlabel = string(d[:xlabel])::String;	delete!(d, :xlabel)) : xlabel = ""	# Only to used at the end
 	(haskey(d, :seclabel)) ? (seclabel = string(d[:seclabel])::String;	delete!(d, :seclabel)) : seclabel = ""
 	fmt::String = ((val = find_in_dict(d, [:fmt])[1]) !== nothing) ? arg2str(val)::String : FMT[]::String
@@ -482,7 +482,7 @@ function bar(cmd0::String="", arg=nothing; first=true, kw...)
 	isa(arg, Vector{<:GMTdataset}) && (arg = arg[1].data; @warn("Multi-segments not allowed in 'bar'. Keeping only first segment."))
 	invokelatest(_bar, arg, first == 1, d)
 end
-function _bar(@nospecialize(arg), first::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _bar(@nospecialize(arg), first::Bool, d::Dict{Symbol,Any})
 
 	do_cat = ((haskey(d, :stack) || haskey(d, :stacked)) && isvector(arg) && length(arg) > 2) ? false : true
 	is_waterfall = ((val = hlp_desnany_str(d, [:stack, :stacked], false)) !== "" && startswith(val, "water"))
@@ -535,7 +535,7 @@ Example:
     bar3(G, lw=:thinnest, show=true)
 """
 bar3(cmd0::String="", arg=nothing; first=true, kwargs...) = invokelatest(_bar3, cmd0, arg, first == 1, KW(kwargs))
-function _bar3(cmd0::String, @nospecialize(arg), first::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _bar3(cmd0::String, @nospecialize(arg), first::Bool, d::Dict{Symbol,Any})
 	# Contrary to "bar" this one has specific work to do here.
 	opt_z::String = ""
 
@@ -1352,7 +1352,7 @@ radar!(cmd0::String; kwargs...) = invokelatest(radar_helper, cmd0, nothing, KW(p
 radar!(arg1; kwargs...)         = invokelatest(radar_helper, "", arg1, KW(pairs((first=false, kwargs...))))
 
 # ---------------------------------------------------------------------------------------------------
-function radar_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
+Base.@nospecializeinfer function radar_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
 	first::Bool = (pop!(d, :first, true) == 1)
 	axeslimts::Vector{Float64} = asvec64(pop!(d, :axeslimts, Float64[]))
 	annotall::Bool = (pop!(d, :annotall, false) == 1)
@@ -1423,7 +1423,7 @@ function band(cmd0::String="", arg1=nothing; first=true, width=0.0, envelope=fal
 	(!isa(width, Real) && !isa(width, Tuple{<:Real, <:Real})) && error("The 'width' value must be a scalar or a Tuple of scalars")
 	invokelatest(_band, cmd0, arg1, first == 1, asvec64(width), envelope == 1, KW(kwargs))
 end
-function _band(cmd0::String, @nospecialize(arg1), first::Bool, width::Vector{Float64}, envelope::Bool, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _band(cmd0::String, @nospecialize(arg1), first::Bool, width::Vector{Float64}, envelope::Bool, d::Dict{Symbol,Any})
 	one_width = (length(width) == 1)			# Symmetric band
 	(cmd0 != "") && (arg1 = read_data(d, cmd0, "", arg1, " ", false, true)[2])	# Make sure we have the data here
 	n_cols = (isa(arg1, Vector{<:GMTdataset})) ? size(arg1[1],2) : size(arg1,2)

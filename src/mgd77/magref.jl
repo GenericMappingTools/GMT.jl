@@ -17,7 +17,7 @@ magref(; kwargs...)             = magref_helper("", nothing; kwargs...)
 
 magref_helper(cmd0::String, arg1; kwargs...)::Union{GDtype, GMTgrid, String} =
 	invokelatest(_magref_helper, cmd0, arg1, init_module(false, kwargs...)[1])		# Also checks if the user wants ONLY the HELP mode
-function _magref_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _magref_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
 	(cmd0 == "" && arg1 === nothing && isempty(d)) && return gmt("mgd77magref ")
 	(cmd0 != "") && (arg1 = gmtread(cmd0, data=true))
 	isa(arg1, Vector) && error("Input cannot be a vector. It must be a Matrix.")
@@ -41,7 +41,7 @@ function _magref_helper(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
 end
 
 # ---------------------------------------------------------------------------------------------------
-function magref_helper(@nospecialize(arg1::GDtype), d::Dict{Symbol,Any})
+Base.@nospecializeinfer function magref_helper(@nospecialize(arg1::GDtype), d::Dict{Symbol,Any})
 	
 	cmd = parse_common_opts(d, "", [:V_params :bi :f :hi :o :yx])[1]
 	cmd = parse_these_opts(cmd, d, [[:C :cm4file], [:D :dstfile], [:E :f107file]])

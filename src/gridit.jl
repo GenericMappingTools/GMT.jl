@@ -47,7 +47,7 @@ function gridit(fname::String="", arg1::Union{Nothing, MatGDsGd}=nothing; method
                 gdopts::String="", proj::String="", epsg::Int=0, kw...)::Union{Nothing, GMTgrid, String}
 	invokelatest(_gridit, fname, arg1, string(method), gdopts, proj, epsg, KW(kw))
 end
-function _gridit(fname::String, @nospecialize(arg1), _mtd::String, gdopts::String, proj::String, epsg::Int, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _gridit(fname::String, @nospecialize(arg1), _mtd::String, gdopts::String, proj::String, epsg::Int, d::Dict{Symbol,Any})
 	len_d, d_in = length(d), copy(d)
 	d = seek_auto_RI(d, fname, arg1)
 

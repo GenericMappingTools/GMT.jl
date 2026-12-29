@@ -344,7 +344,7 @@ function helper_run_GDAL_fun(f::Function, indata, dest::String, opts, method::St
 end
 
 # ---------------------------------------------------------------------------------------------------
-function _helper_run_GDAL_fun(d_fun::Dict{Symbol, Function}, @nospecialize(indata), dest::String, opts::Vector{String}, method::String, got_GMT_opts::Bool, d::Dict{Symbol, Any})
+Base.@nospecializeinfer function _helper_run_GDAL_fun(d_fun::Dict{Symbol, Function}, @nospecialize(indata), dest::String, opts::Vector{String}, method::String, got_GMT_opts::Bool, d::Dict{Symbol, Any})
 	# This second level helper function reduces the number of multiple compiles.
 	f = d_fun[:fun]		# Get back the function name
 

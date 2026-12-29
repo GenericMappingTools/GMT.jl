@@ -47,7 +47,7 @@ function legend(cmd0::String="", arg1=nothing; first::Bool=true, kw...)
 	d, K, O = init_module(first, kw...)		# Also checks if the user wants ONLY the HELP mode
 	legend(cmd0, arg1, O, K, d)
 end
-function legend(cmd0::String, @nospecialize(arg1), O::Bool, K::Bool, d::Dict{Symbol, Any})
+Base.@nospecializeinfer function legend(cmd0::String, @nospecialize(arg1), O::Bool, K::Bool, d::Dict{Symbol, Any})
 
     gmt_proggy = (IamModern[]) ? "legend "  : "pslegend "
 

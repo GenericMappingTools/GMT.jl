@@ -1,7 +1,12 @@
 # Parse the common options that all GMT modules share, plus some others functions of also common usage
 
 const KW = Dict{Symbol,Any}
-nt2dict(nt::NamedTuple) = nt2dict(; nt...)
+# Base.@nospecializeinfer also stops the variants that are only inferred, which @nospecialize alone lets through. They are most of the cache size.
+Base.@nospecializeinfer function nt2dict(@nospecialize(nt::NamedTuple))
+	d = Dict{Symbol,Any}()
+	for k in keys(nt)  d[k] = getfield(nt, k)  end
+	return d
+end
 nt2dict(; kw...) = Dict{Symbol,Any}(kw)
 # Need the Symbol.() below in oder to work from PyCall
 # A darker an probably more efficient way is: ((; kw...) -> kw.data)(; d...) but breaks in PyCall
@@ -1878,7 +1883,7 @@ function parse_params(d::Dict{Symbol,Any}, cmd::String; del::Bool=true)::String
 end
 
 # ---------------------------------------------------------------------------------------------------
-function add_opt_pen(d::Dict{Symbol,Any}, @nospecialize(symbs::Union{Nothing, VMs}); opt::String="", del::Bool=true)::String
+Base.@nospecializeinfer function add_opt_pen(d::Dict{Symbol,Any}, @nospecialize(symbs::Union{Nothing, VMs}); opt::String="", del::Bool=true)::String
 	# Build a pen option. Input can be either a full hard core string or spread in lw (or lt), lc, ls, etc or a tuple
 
 	(SHOW_KWARGS[]) && return print_kwarg_opts(symbs, "NamedTuple | Tuple | String | Number")	# Just print the options
@@ -2374,14 +2379,14 @@ function add_opt(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::VMs)::Str
 end
 #
 
-function add_opt(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::VMs, mapa; grow_mat=nothing, del::Bool=true, expand::Bool=false, expand_str::Bool=false)::String
+Base.@nospecializeinfer function add_opt(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::VMs, @nospecialize(mapa); @nospecialize(grow_mat=nothing), del::Bool=true, expand::Bool=false, expand_str::Bool=false)::String
 	# Thin wrapper: convert NamedTuple mapa to Dict to avoid recompilation for each distinct NT type
 	mapa_is_nt = isa(mapa, NamedTuple)
 	_mapa = mapa_is_nt ? Dict{Symbol,Any}(nt2dict(mapa)) : (mapa === nothing ? Dict{Symbol,Any}() : mapa)
 	_add_opt_2(d, cmd, opt, vec(symbs), _mapa, grow_mat, del, expand, expand_str, mapa_is_nt)
 end
 
-function _add_opt_2(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::Vector{Symbol}, @nospecialize(mapa), @nospecialize(grow_mat), del::Bool, expand::Bool, expand_str::Bool, mapa_is_nt::Bool)::String
+Base.@nospecializeinfer function _add_opt_2(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::Vector{Symbol}, @nospecialize(mapa), @nospecialize(grow_mat), del::Bool, expand::Bool, expand_str::Bool, mapa_is_nt::Bool)::String
 	# Scan the D Dict for SYMBS keys and if found create the new option OPT and append it to CMD
 	# If DEL == false we do not remove the found key.
 	# 'grow_mat=mat', is a special case to append to a matrix (can't realy be done in Julia)
@@ -2479,7 +2484,7 @@ function _genFun(this_key::Symbol, user_input::Dict{Symbol,Any}, mapa)::String
 end
 
 # ---------------------------------------------------------------------------------------------------
-function add_opt(nt::NamedTuple, mapa::NamedTuple, arg=Float64[])::String
+Base.@nospecializeinfer function add_opt(@nospecialize(nt::NamedTuple), @nospecialize(mapa::NamedTuple), @nospecialize(arg=Float64[]))::String
 	_arg = (arg === nothing || isempty(arg)) ? Float64[] : arg
 	add_opt_1(collect(Symbol, keys(nt)), Dict{Symbol,Any}(nt2dict(nt)), nt2dict(mapa), _arg)
 end
@@ -2602,7 +2607,7 @@ function add_opt(fun::Function, t1::Tuple, t2::NamedTuple, del::Bool, mat)
 	d_fun = Dict{Symbol,Function}(:fun => fun)
 	_add_opt_fun(d_fun, t1, nt2dict(t2), del, mat)
 end
-function _add_opt_fun(d_fun::Dict{Symbol,Function}, @nospecialize(t1::Tuple), t2::Dict{Symbol,Any}, del::Bool, @nospecialize(mat))
+Base.@nospecializeinfer function _add_opt_fun(d_fun::Dict{Symbol,Function}, @nospecialize(t1::Tuple), t2::Dict{Symbol,Any}, del::Bool, @nospecialize(mat))
 	# Crazzy shit to allow increasing the arg1 matrix
 	# t1 is (d, cmd, opt, symbs) — we call _add_opt_2 directly with mapa_is_nt=true
 	d, cmd, opt, symbs = t1
@@ -2622,7 +2627,7 @@ function add_opt(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::VMs, need
 	_add_opt_3(d, cmd, opt, symbs, need_symb, args, nt2dict(nt_opts))
 end
 
-function _add_opt_3(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::VMs, need_symb::Symbol, @nospecialize(args), nt_opts_d::Dict)
+Base.@nospecializeinfer function _add_opt_3(d::Dict{Symbol,Any}, cmd::String, opt::String, symbs::VMs, need_symb::Symbol, @nospecialize(args), nt_opts_d::Dict)
 	# This version specializes in the case where an option may transmit an array, or read a file, with optional flags.
 	# When optional flags are used we need to use NamedTuples (the NT_OPTS arg). In that case the NEED_SYMB
 	# is the keyword name (a symbol) whose value holds the array. An error is raised if this symbol is missing in D
@@ -2683,7 +2688,7 @@ function add_opt_cpt(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, opt::Char, N_
 	                 store::Bool=false, def::Bool=false, opt_T::String="", in_bag::Bool=false)
 	_add_opt_cpt(d, cmd, symbs, opt, N_args, arg1, arg2, store, def, opt_T, in_bag)
 end
-function _add_opt_cpt(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, opt::Char, N_args::Int, @nospecialize(arg1), @nospecialize(arg2),
+Base.@nospecializeinfer function _add_opt_cpt(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, opt::Char, N_args::Int, @nospecialize(arg1), @nospecialize(arg2),
 	                 store::Bool, def::Bool, opt_T::String, in_bag::Bool)
 	# Deal with options of the form -Ccolor, where color can be a string or a GMTcpt type
 	# SYMBS is normally: CPTaliases
@@ -2755,7 +2760,7 @@ function _add_opt_cpt(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, opt::Char, N
 	return cmd, arg1, arg2, N_args
 end
 # ---------------------
-function helper_add_cpt(cmd::String, opt, N_args::Int, @nospecialize(arg1), @nospecialize(arg2), val::GMTcpt, store::Bool)
+Base.@nospecializeinfer function helper_add_cpt(cmd::String, opt, N_args::Int, @nospecialize(arg1), @nospecialize(arg2), val::GMTcpt, store::Bool)
 	# Helper function to avoid repeating 3 times the same code in add_opt_cpt
 	(N_args == 0) ? arg1 = val : arg2 = val;	N_args += 1
 	if (store)  global CURRENT_CPT[] = val  end
@@ -2769,7 +2774,7 @@ function add_opt_fill(d::Dict{Symbol,Any}, opt::String="")
 	add_opt_fill(d, [collect(keys(d))[1]], opt)			# Use ONLY when len(d) == 1
 end
 add_opt_fill(d::Dict{Symbol,Any}, symbs::VMs, opt="") = add_opt_fill("", d, symbs, opt)
-function add_opt_fill(cmd::String, d::Dict{Symbol,Any}, @nospecialize(symbs::VMs), opt::String="", del::Bool=true)::String
+Base.@nospecializeinfer function add_opt_fill(cmd::String, d::Dict{Symbol,Any}, @nospecialize(symbs::VMs), opt::String="", del::Bool=true)::String
 	# Deal with the area fill attributes option. Normally, -G
 	(SHOW_KWARGS[]) && return print_kwarg_opts(symbs, "NamedTuple | Tuple | Array | String | Number")
 	((val = find_in_dict(d, symbs, del)[1]) === nothing) && return cmd
@@ -2781,7 +2786,7 @@ function add_opt_fill(cmd::String, d::Dict{Symbol,Any}, @nospecialize(symbs::VMs
 	return add_opt_fill(val, cmd, opt)
 end
 
-function add_opt_fill(@nospecialize(val), cmd::String="",  opt::String="")::String
+Base.@nospecializeinfer function add_opt_fill(@nospecialize(val), cmd::String="",  opt::String="")::String
 	# This method can be called directy with VAL as a NT or a string
 	if (isa(val, Tuple) && length(val) == 2 && (isa(val[1], Tuple) || isa(val[1], NamedTuple)))
 		# wiggle, for example, may want to repeat the call to fill (-G). Then we expect a Tuple of -G's
@@ -2812,7 +2817,7 @@ function add_opt_fill(@nospecialize(val), cmd::String="",  opt::String="")::Stri
 end
 
 # ---------------------------------------------------------------------------------------------------
-function get_cpt_set_R(d::Dict{Symbol,Any}, cmd0::String, cmd::String, opt_R::String, got_fname::Int, @nospecialize(arg1), @nospecialize(arg2)=nothing, @nospecialize(arg3)=nothing, prog::String="")
+Base.@nospecializeinfer function get_cpt_set_R(d::Dict{Symbol,Any}, cmd0::String, cmd::String, opt_R::String, got_fname::Int, @nospecialize(arg1), @nospecialize(arg2)=nothing, @nospecialize(arg3)=nothing, prog::String="")
 	# Get CPT either from keyword input of from CURRENT_CPT.
 	# Also puts -R in cmd when accessing grids from grdimage|view|contour, etc... (due to a GMT bug that doesn't do it)
 	# Use CMD0 = "" to use this function from within non-grd modules
@@ -3725,7 +3730,7 @@ function fname_out(d::Dict{Symbol,Any}, del::Bool=false)
 end
 
 # ---------------------------------------------------------------------------------------------------
-function read_data(d::Dict{Symbol,Any}, fname::String, cmd::String, @nospecialize(arg), opt_R::String="", is3D::Bool=false, get_info::Bool=false)
+Base.@nospecializeinfer function read_data(d::Dict{Symbol,Any}, fname::String, cmd::String, @nospecialize(arg), opt_R::String="", is3D::Bool=false, get_info::Bool=false)
 	# Use 'get_info=true' to force reading the file when fname != ""
 	
 	if (isa(arg, GMTfv) || isa(arg, Vector{GMTfv}))	# A quick and dirty way to parse the GMTfv type
@@ -3792,7 +3797,7 @@ function read_data_barr_1(d::Dict{Symbol,Any}, arg_is_nothing::Bool)
 	return arg
 end
 
-function _read_data(d::Dict{Symbol,Any}, cmd::String, @nospecialize(arg), opt_R::String="", is3D::Bool=false, get_info::Bool=false,
+Base.@nospecializeinfer function _read_data(d::Dict{Symbol,Any}, cmd::String, @nospecialize(arg), opt_R::String="", is3D::Bool=false, get_info::Bool=false,
 	opt_i::String="", opt_di::String="", opt_yx::String="")#::Tuple{String, Union{Nothing, GDtype}, String, Matrix{Float64}, String}
 	# In case DATA holds a file name, read that data and put it in ARG
 	# Also compute a tight -R if this was not provided. This forces reading a the `fname` file if provided.
@@ -4096,7 +4101,7 @@ function is_gridtri(D)::Bool
 end
 
 # ---------------------------------------------------------------------------------------------------
-function find_data(d::Dict{Symbol,Any}, cmd0::String, cmd::String, @nospecialize(args...))
+Base.@nospecializeinfer function find_data(d::Dict{Symbol,Any}, cmd0::String, cmd::String, @nospecialize(args...))
 	# ...
 
 	(SHOW_KWARGS[]) && return cmd, 0, nothing		# In HELP mode we do nothing here
@@ -4171,7 +4176,7 @@ function write_data(d::Dict{Symbol,Any}, cmd::String)::String
 end
 
 # ---------------------------------------------------------------------------------------------------
-function common_grd(d::Dict{Symbol,Any}, cmd0::String, cmd::String, prog::String, @nospecialize(args...))
+Base.@nospecializeinfer function common_grd(d::Dict{Symbol,Any}, cmd0::String, cmd::String, prog::String, @nospecialize(args...))
 	n_args = 0
 	for k = 1:numel(args) if (args[k] !== nothing)  n_args += 1  end  end	# Drop the nothings
 	if     (n_args <= 1)  cmd, got_fname, arg1 = find_data(d, cmd0, cmd, args[1])
@@ -4183,7 +4188,7 @@ function common_grd(d::Dict{Symbol,Any}, cmd0::String, cmd::String, prog::String
 end
 
 # ---------------------------------------------------------------------------------------------------
-function common_grd(d::Dict{Symbol,Any}, cmd::String, @nospecialize(args...))
+Base.@nospecializeinfer function common_grd(d::Dict{Symbol,Any}, cmd::String, @nospecialize(args...))
 	# This chunk of code is shared by several grdxxx & other modules, so wrap it in a function
 	IamModern[] && (cmd = replace(cmd, " -R " => " "))
 	(haskey(d, :Vd) && d[:Vd] > 2) && show_args_types(args...)
@@ -4234,7 +4239,7 @@ function dbg_print_cmd(d::Dict{Symbol,Any}, cmd::Vector{String})
 end
 
 # ---------------------------------------------------------------------------------------------------
-function show_args_types(@nospecialize(args...))
+Base.@nospecializeinfer function show_args_types(@nospecialize(args...))
 	for k in eachindex(args)
 		args[k] === nothing && break
 		println("arg",k, " = ", typeof(args[k]))
@@ -4506,7 +4511,7 @@ function arg_in_slot(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, objtype, arg1
 	_arg_in_slot(d, cmd, symbs, objtype, arg1, arg2, arg3, arg4)
 end
 
-function _arg_in_slot(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, @nospecialize(objtype), @nospecialize(args...))
+Base.@nospecializeinfer function _arg_in_slot(d::Dict{Symbol,Any}, cmd::String, symbs::VMs, @nospecialize(objtype), @nospecialize(args...))
 	# Either put the contents of an option in first empty arg? when it's a GMT type
 	# or add it to cmd if it's a string (e.g., file name) or a number.
 	args = collect(Any, args)
@@ -4554,7 +4559,7 @@ end
 
 # ---------------------------------------------------------------------------------------------------
 # Thin wrappers that convert args... → Vector{Any} and call the single-compilation inner function
-function prep_and_call_finish_PS_module(d::Dict{Symbol, Any}, cmd, opt_extra::String, K::Bool, O::Bool, finish::Bool,
+Base.@nospecializeinfer function prep_and_call_finish_PS_module(d::Dict{Symbol, Any}, cmd, opt_extra::String, K::Bool, O::Bool, finish::Bool,
                                         @nospecialize(arg1=nothing), @nospecialize(arg2=nothing), @nospecialize(arg3=nothing),
                                         @nospecialize(arg4=nothing), @nospecialize(arg5=nothing))
 	argsV = Any[]
