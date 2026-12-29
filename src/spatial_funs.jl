@@ -317,7 +317,7 @@ function getbyattrib(D::Vector{<:GMTdataset}, ind_::Bool; kw...)::Vector{Int}
 	indices::Vector{Int} = Int[]
 	ky = keys(D[1].attrib)
 	for n = 1:numel(atts)
-		special = (length(_keys) >= n && _keys[n][1] == '_')	# _keys can be shorter than atts
+		special = (_att === nothing && atts[n][1] == '_')	# Can't use _keys[n] because 'atts' has more elements when a key has several values
 		(!special && (ind = findfirst(ky .== atts[n])) === nothing) && continue
 		tf = fill(false, length(D))
 		if (special)
@@ -325,7 +325,8 @@ function getbyattrib(D::Vector{<:GMTdataset}, ind_::Bool; kw...)::Vector{Int}
 			elseif (atts[n] == "_area")   tf = clip_area(D, areas, area, tf)
 			elseif (atts[n] == "_aspect") tf = clip_aspect(D, ratio, tf)
 			elseif (atts[n] == "_unique") tf = clip_unique(D, areas, tf, attrib_name)
-			else                          tf = clip_np(D, nps, tf)
+			elseif (atts[n] == "_nps")    tf = clip_np(D, nps, tf)
+			else   error("Unknown special key '$(atts[n])'. Must be one of: _region, _nps, _area, _aspect, _unique")
 			end
 		else
 			for k = 1:length(D)

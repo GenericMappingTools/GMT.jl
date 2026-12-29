@@ -285,6 +285,8 @@
 	GMT.getbyattrib(D, att="nome", val="a");
 	getbyattrib(coast(M=true, DCW=:PT), _nps=10, _area=10, _region=(-10.,-5,30,45));
 	filter(D, nome="a", nome2="b");
+	GMT.getbyattrib(D, true, nome=("a", "b"), _nps=1);		# Several values plus a special key
+	@test_throws "Unknown special key" filter(D, _npts=3)
 	filter(D, nome=("a","b"));
 	findall(D, nome="a");
 	randinpolygon(mat2ds([-17.2 26.8; -12.7 43.75; -4.9 24.1; -17.2 26.8]));
