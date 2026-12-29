@@ -267,6 +267,7 @@
 	println("	PIECHART")
 	piechart([1,2,3,4])
 	piechart!([1,2,3,4], colors="red")
+	piechart([1,2,3,4], explode=2, savefig="lixo_pie.png"); @test isfile("lixo_pie.png"); rm("lixo_pie.png")
 	piechart([1,2,3,4], explode=2, labels=("A","B","C","D"), labelstyle="namepercent")
 
 	println("	SCATTER")
