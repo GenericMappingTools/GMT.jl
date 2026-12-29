@@ -178,6 +178,7 @@
 	fill_between([theta y1 y2], lw=1, ls=:dot, fill=["blue", "red"], Vd=dbg2)
 	fill_between([theta y1 y2], lw=1, lc=:black, ls=:dot, Vd=dbg2)
 	fill_between([theta y1 y2], lw=1, Vd=dbg2)
+	fill_between([0. 0; 1 1; 2 0.5; 3 -1], 0, Vd=dbg2)		# Lines that cross at the first point
 	fill_between([theta y1 y2], ls=:dot, Vd=dbg2)
 	fill_between([theta y1], [theta y2], lc=:black, ls=:dot, Vd=dbg2)
 	fill_between([theta y1], [theta y2], legend=(labels=(:Aa,:Vv), pos=:TL, box=:none), white=true, Vd=dbg2)
