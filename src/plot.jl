@@ -710,7 +710,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 		n = 0
 		for k = 1:numel(x_int)
 			while(n < len_x && x[n+=1] < x_int[k]) end
-			_ind[k] = n-1
+			_ind[k] = max(1, n-1)			# n = 1 when lines cross at the first point
 		end
 		return _ind
 	end
@@ -777,7 +777,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 		Dsd[1] = mat2ds([D1[1:ind[1], [1,2]]; int[1:1,1:2]; D1[ind[1]:-1:1, [1,3]]], fill=fill_colors[ff])
 		for k = 2:n_crossings
 			s, e = ind[k-1], ind[k]
-			fillColor = (D1[ind[k]-1,2] >= D1[ind[k]-1,3]) ? fill_colors[1] : fill_colors[2]
+			fillColor = (D1[max(1,ind[k]-1),2] >= D1[max(1,ind[k]-1),3]) ? fill_colors[1] : fill_colors[2]
 			Dsd[k] = mat2ds([int[k-1:k-1,1:2]; D1[s:e, [1,2]]; int[k:k,1:2]; D1[e:-1:s, [1,3]]], fill=fillColor)
 		end
 		k = n_crossings
@@ -799,7 +799,7 @@ function fill_between(arg1, arg2, first::Bool, d::Dict{Symbol, Any})
 		Dsd[1] = mat2ds([D1[1:ind1[1], [1,2]]; int[1:1,1:2]; D2[ind2[1]:-1:1, [1,2]]], fill=fill_colors[ff])
 		for k = 2:n_crossings
 			s1, e1, s2, e2 = ind1[k-1], ind1[k], ind2[k-1], ind2[k]
-			fillColor = (D1[ind1[k]-1,2] >= D2[max(1,ind2[k]-1),2]) ? fill_colors[1] : fill_colors[2]
+			fillColor = (D1[max(1,ind1[k]-1),2] >= D2[max(1,ind2[k]-1),2]) ? fill_colors[1] : fill_colors[2]
 			Dsd[k] = mat2ds([int[k-1:k-1,1:2]; D1[s1:e1, [1,2]]; int[k:k,1:2]; D2[e2:-1:s2, [1,2]]], fill=fillColor)
 		end
 		k = n_crossings
