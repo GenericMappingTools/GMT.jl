@@ -23,6 +23,7 @@
 	buffergeo(mat2ds([0 0; 5 5]), width=100, unit=:k, tol=0)
 	buffergeo([mat2ds([0 0; 5 5])], width=100, unit=:k, tol=0)
 	buffergeo(mat2ds([178 73; -175 74]), width=100, unit=:k)
+	@test buffergeo([0 0; 5 5], width=100, unit=:k).proj4 == GMT.prj4WGS84
 	wkt = epsg2wkt(4326)
 	prj = epsg2proj(4326)
 	proj2wkt(prj)

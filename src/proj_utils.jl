@@ -375,11 +375,15 @@ function buffergeo(line::Matrix{<:Real}; width=0, unit=:m, np=120, flatstart=fal
 	ind[1], ind[end] = true, true			# Ensure first and last are not removed
 	isa(D, GMTdataset) ? (D.data = D.data[ind, :]) : (D[1].data = D[1].data[ind, :])# Remove all points that are less 1% above the mean
 
-	(proj == "" && epsg == 0) && (isa(D, GMTdataset) ? (D.proj4 == prj4WGS84) : (D[1].proj4 == prj4WGS84))
+	(proj == "" && epsg == 0) && (isa(D, GMTdataset) ? (D.proj4 = prj4WGS84) : (D[1].proj4 = prj4WGS84))
 	(proj != "") && (isa(D, GMTdataset) ? (D.proj4 = proj) : (D[1].proj4 = proj))
 	(epsg != 0) && (t = toPROJ4(importEPSG(epsg)); isa(D, GMTdataset) ? (D.proj4 = t) : (D[1].proj4 = t))
 	(tol < 0) && (tol = width * 0.005 / 111111)		# Tolerance as 0.5% of buffer width converted to degrees
-	return (tol > 0) ? simplify(D, tol) : D			# If TOL > 0 do a DP simplify on final buffer
+	(tol <= 0) && return D
+	prj::String = isa(D, GMTdataset) ? D.proj4 : D[1].proj4
+	D = simplify(D, tol)			# If TOL > 0 do a DP simplify on final buffer. But it looses the projection info
+	isa(D, GMTdataset) ? (D.proj4 = prj) : (D[1].proj4 = prj)
+	return D
 end
 
 function trim_dateline!(mat, lon0)
