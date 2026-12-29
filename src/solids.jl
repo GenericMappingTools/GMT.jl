@@ -265,8 +265,8 @@ function sphere(r=1; n=1, radius=1.0, center=(0.0, 0.0, 0.0))::GMTfv
 
 	FV = icosahedron(_r)	# Can't use the center here because subTriSplit() screws it up
 	# Sub-triangulate the icosahedron for geodesic sphere triangulation
+	Fn::Matrix{Int} = FV.faces[1];	Vn::Matrix{Float64} = FV.verts;		# Initialise Fn, Vn as input F and V
 	if (n > 0)				# If refinement is requested
-		Fn::Matrix{Int} = FV.faces[1];	Vn::Matrix{Float64} = FV.verts;		# Initialise Fn, Vn as input F and V
 		for q = 1:n			# iteratively refine triangulation and push back radii to be r        
 			Vn, Fn  = subTriSplit(Vn, Fn, 1)			# Sub-triangulate      
 			T, P, R = cart2sph(view(Vn,:,1),view(Vn,:,2),view(Vn,:,3))			# Convert to spherical coordinates
