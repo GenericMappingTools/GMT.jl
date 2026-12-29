@@ -69,6 +69,8 @@ in(mat2ds([0. 0; 1 1; 2 0; 0 0], geom=wkbPolygon), mat2ds([0.5 0; 1.5 1; 2.5 0; 
 @test inpolygon(0., 0., mat2ds([-1. -1; -1 1; 1 1; 1 -1; -1 -1])) == 1
 @test inpolygon(0., 0., [-1. -1; -1 1; 1 1; 1 -1; -1 -1]) == 1
 GMT.spatialjoin(mat2ds([2.4 1.2; 1.4 1.4; 50 50], geom=wkbPoint), D, predicate=GMT.overlaps);
+Djp = mat2ds([0.5 0.5; 50 50], geom=wkbPoint);	Djs = [mat2ds([0. 0; 1 0; 1 1; 0 1; 0 0], attrib=Dict("NAME" => "a"), geom=wkbPolygon)];
+@test GMT.spatialjoin(Djp, Djs).attrib["NAME"] == ["a", ""]
 
 println("	NEARNEIGHBOR")
 G = nearneighbor(rand(100,3) * 150, R="0/150/0/150", I=1, N=4, S=10, r=true);
