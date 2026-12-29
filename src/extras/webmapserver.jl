@@ -146,7 +146,7 @@ A GMTimage
     img = wmsread(wms, layer="MODIS_Terra_CorrectedReflectance_TrueColor", region=(9,22,32,43), time="2021-10-29T00:00:00", pixelsize=750);
     imshow(img, proj=:guess)
 """
-function wmsread(wms::WMS; layer=0, time::String="", kw...)::GMTimage
+function wmsread(wms::WMS; layer=0, time::String="", kw...)
 	layer_n = get_layer_number(wms, layer)
 	str, dim_x, dim_y, lims_bak = wms_helper(wms; layer=layer_n, time=time, kw...)
 	(dim_x == 0 || dim_y == 0) && (@warn("This request returned an empty image."); return GMTimage())
