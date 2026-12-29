@@ -1783,7 +1783,7 @@ function replicant_worker(FV::GMTfv, xyz, azim, elev, cval, cpt, scales)
 
 	P::Ptr{GMT_PALETTE} = palette_init(G_API[], cpt)	# A pointer to a GMT CPT
 	rgb = [0.0, 0.0, 0.0, 0.0]
-	cor = [0.0, 0.0, 0.0]
+	cor = [0.0, 0.0, 0.0, 0.0]		# Must have 4 elements. GMT writes the transparency in the last one
 	D2 = Vector{GMTdataset{promote_type(eltype(xyz), eltype(scales), eltype(t)),2}}(undef, size(xyz, 1) * n_faces_tot)
 
 	# ---------- Now we do the replication

@@ -236,6 +236,8 @@
 	mask[1] = 100;		# Force variable mask
 	image_alpha!(img, alpha_band=mask, burn=(0,255,0))
 	@info "after image_alpha!"
+	@test_throws ErrorException("The 'rgb' vector must have 4 elements") GMT.gmt_getrgb(GMT.G_API[], "red", [0.0, 0.0, 0.0])
+	@test_throws ErrorException("The 'rgb' vector must have 4 elements") GMT.gmt_illuminate(GMT.G_API[], 0.5, [0.0, 0.0, 0.0])
 
 	I1 = mat2img(rand(UInt8, 16,16)); I2 = mat2img(rand(UInt8, 16,16)); I3 = mat2img(rand(UInt8, 16,16));
 	grays2rgb(I1,I2,I3);
