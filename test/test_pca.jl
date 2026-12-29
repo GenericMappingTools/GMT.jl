@@ -10,6 +10,7 @@
 
 	D = gmtread(GMT.TESTSDIR * "iris.dat");
 	Dk = kmeans(D, 3);
+	@test sum(size.(kmeans(rand(Float32, 60, 3), 2), 1)) == 60
 	kmeans(D, 3, raw=true);
 	kmeans(mat2img(rand(UInt8, 32, 32,3)), 3);
 end
