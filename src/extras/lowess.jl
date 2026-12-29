@@ -31,23 +31,23 @@ plot!(x, ys)
 function lowess(D::GMTdataset; span=2/3, nsteps=3, delta=0.0)
 	any(isnan.(view(D.data, :, 2))) && (D = sample1d(D, fill_nans=true))
 	(delta == 0.0) && (delta = 0.01 * (D.bbox[2] - D.bbox[1]))
-	new_y = lowess(view(D.data, :, 1), view(D.data, :, 2); span=span, nsteps=nsteps, delta=convert(eltype(D.data), delta))
+	new_y = _lowess(Vector{Float64}(view(D.data, :, 1)), Vector{Float64}(view(D.data, :, 2)), Float64(span), Int(nsteps), Float64(delta))
 	mat2ds([D.data[:,1] new_y], D)
 end
 
-function lowess(x::AbstractVector{R}, y::AbstractVector{S}; span::T=2/3, nsteps::Integer=3,
-                delta::T = 0.01 * (maximum(x) - minimum(x))) where {R <: Real, S <: Real, T <: AbstractFloat}
-	lowess((R <: AbstractFloat) ? x : Vector{Float64}(x), (S <: AbstractFloat) ? y : Vector{Float64}(y); span=span, nsteps=nsteps, delta=delta)
+# Tiny stubs that deal with the variety of input types. The one who works is _lowess() and sees only one type of each.
+function lowess(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; span=2/3, nsteps::Integer=3,
+                delta=0.01 * (maximum(x) - minimum(x)))
+	_lowess(Vector{Float64}(x), Vector{Float64}(y), Float64(span), Int(nsteps), Float64(delta))
 end
 
 function lowess(mat::Matrix{<:Real}; span=2/3, nsteps::Integer=3, delta=0.0)
 	isempty(mat) && error("lowess: 'mat' cannot be an empty matrix")
 	(delta == 0.0) && (delta = 0.1*diff(collect(extrema(view(mat, :,2))), dims=1)[1])
-	new_y = lowess(view(mat, :,1), view(mat, :,2); span=span, nsteps=nsteps, delta=delta)
+	new_y = _lowess(Vector{Float64}(view(mat, :,1)), Vector{Float64}(view(mat, :,2)), Float64(span), Int(nsteps), Float64(delta))
 	return [mat[:,1] new_y]
 end
-function lowess(x::AbstractVector{T}, y::AbstractVector{T}; span::T=2/3, nsteps::Integer=3,
-                delta::T = 0.01 * (maximum(x) - minimum(x))) where {T <: AbstractFloat}
+function _lowess(x::Vector{T}, y::Vector{T}, span::T, nsteps::Int, delta::T)::Vector{T} where {T <: AbstractFloat}
 	# defining needed variables
 
 	n::Int = length(x)
