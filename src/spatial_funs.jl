@@ -754,6 +754,7 @@ function spatialjoin(D1::GMTdataset, D2::Vector{<:GMTdataset}; pred::Function=in
 	end
 
 	if (kind == :left)
+		atts_vec = fill_atts_vec(D2, ind, atts_vec, att_names)
 		#[D1.attrib[att_names[l]] = atts_vec[l] for l = 1:numel(att_names)]	# Add the new attributes to D1.attrib
 		for l = 1:numel(att_names)					# Add the new attributes to D1.attrib
 			D1.attrib[att_names[l]] = atts_vec[l]
