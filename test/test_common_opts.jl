@@ -281,6 +281,7 @@
 	GMT.polygonlevels(D, ["a" "aa"; "b" "bb"], [1,2], att=["nome", "nome2"]);
 	GMT.polygonlevels(D, ["a" "aa"; "b" "bb"], [1,2], att=["nome", "nome2"], nocase=1);
 	GMT.polygonlevels(D, ["a", "b", "c"], [1,2,missing], att="nome");
+	GMT.polygonlevels(D, ["a" "aa"; "b" "bb"; "c" "cc"], [1,2,missing], att=["nome", "nome2"]);
 	GMT.edit_segment_headers!(D, [1], "0");
 	GMT.getbyattrib(D, att="nome", val="a");
 	getbyattrib(coast(M=true, DCW=:PT), _nps=10, _area=10, _region=(-10.,-5,30,45));
