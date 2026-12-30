@@ -1,5 +1,5 @@
 # Put this code in a separate file to permit access from future GMT_base module
-function get_marker_name(d::Dict, @nospecialize(arg1), symbs::Vector{Symbol}, is3D::Bool, del::Bool=true)
+Base.@nospecializeinfer function get_marker_name(d::Dict, @nospecialize(arg1), symbs::Vector{Symbol}, is3D::Bool, del::Bool=true)
 	marca::String = "";		N = 0
 	for symb in symbs
 		if (haskey(d, symb))

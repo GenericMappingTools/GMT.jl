@@ -15,7 +15,7 @@ A grid or an image, depending on the input type, plus two 1x2 matrices with the 
 	crop(G, region=(-2,2,-2,2))
 """
 crop(arg::GItype; kw...) = invokelatest(_crop, arg, KW(kw))
-function _crop(@nospecialize(arg::GItype), d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _crop(@nospecialize(arg::GItype), d::Dict{Symbol,Any})
 	opt_R = parse_R(d, "")[2]
 	(opt_R == "") && error("Must provide the cropping limits")
 	lims = opt_R2num(opt_R)

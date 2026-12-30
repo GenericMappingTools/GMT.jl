@@ -356,7 +356,7 @@ function mosaic(lon::Vector{<:Float64}, lat::Vector{<:Float64}; pt_radius=637813
                 mapwidth=15, dpi=96, verbose::Int=0, date::String="", key::String="", kw...)
 	invokelatest(_mosaic, lon, lat, Float64(pt_radius), provider, zoom, cache, Float64(mapwidth), Float64(dpi), verbose, date, key, KW(kw))
 end
-function _mosaic(lon::Vector{Float64}, lat::Vector{Float64}, pt_radius::Float64, @nospecialize(provider), zoom::Int, cache::String,
+Base.@nospecializeinfer function _mosaic(lon::Vector{Float64}, lat::Vector{Float64}, pt_radius::Float64, @nospecialize(provider), zoom::Int, cache::String,
                  mapwidth::Float64, dpi::Float64, verbose::Int, date::String, key::String, d::Dict{Symbol,Any})
 	(length(lon) != length(lat)) && throw(error("lon & lat must be of the same size"))
 	flatness = 0.0		# Not needed because the tile servers serve data in spherical Mercator, but some funs expect flatness

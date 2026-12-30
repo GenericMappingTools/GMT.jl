@@ -450,7 +450,7 @@ Similar to the above but the graticules ``grid`` are created automatically based
 """
 plotgrid!(GI::GItype, Dgrat::Vector{<:GMTdataset}; annot=true, sides::String="WESN", kw...) =
 	invokelatest(_plotgrid!, GI, Dgrat, annot == 1, sides, KW(kw))
-function _plotgrid!(@nospecialize(GI::GItype), @nospecialize(Dgrat::Vector{<:GMTdataset}), annot::Bool, sides::String, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _plotgrid!(@nospecialize(GI::GItype), @nospecialize(Dgrat::Vector{<:GMTdataset}), annot::Bool, sides::String, d::Dict{Symbol,Any})
 	# Make an image of the grid G_I overlaid with the graticules in Dgrat
 	show = ((val = find_in_dict(d, [:show])[1]) !== nothing && val != 0)
 	fmt::String = ((val = find_in_dict(d, [:fmt])[1]) !== nothing) ? arg2str(val) : FMT[]	# find_in_dict() deletes from 'd'

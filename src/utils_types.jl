@@ -87,7 +87,7 @@ mat2ds(text::Vector{String}; hdr::String="", kw...) = text_record(fill(NaN,lengt
 function mat2ds(mat::AbstractMatrix{T}; hdr=String[], geom=0, kw...) where {T<:Real}
 	_mat2ds_dt(mat, isa(hdr, String) ? [hdr] : vec(hdr), Int(geom), KW(kw))
 end
-function _mat2ds_dt(@nospecialize(mat), hdr::Vector{String}, geom::Int, d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _mat2ds_dt(@nospecialize(mat), hdr::Vector{String}, geom::Int, d::Dict{Symbol,Any})
 	# Here we are expecting that Any-ness results from columns with DateTime. If not returm 'mat' as is
 	# DateTime columns are converted to seconds and a regular GMTdatset with appropriate column names and attribs is return
 	c = zeros(Bool, size(mat, 2))
@@ -204,11 +204,11 @@ the georeference info as well as `attrib` and `colnames`.
 mat2ds(mat::Array{T,N}, ref::GMTdataset) where {T<:Real,N} = mat2ds(mat; ref=ref)
 
 # ---------------------------------------------------------------------------------------------------
-function mat2ds(mat::Array{T,N}, txt::Union{String,Vector{String}}=String[];
-                hdr::Union{String,VecOrMat{String}}=String[], geom=0, kwargs...)::GDtype where {T<:Real,N}
+Base.@nospecializeinfer function mat2ds(@nospecialize(mat::Array{<:Real}), txt::Union{String,Vector{String}}=String[];
+                hdr::Union{String,VecOrMat{String}}=String[], geom=0, kwargs...)::GDtype
 	_mat2ds(mat, txt, isa(hdr, String) ? [hdr] : vec(hdr), Int(geom), KW(kwargs))
 end
-function _mat2ds(@nospecialize(mat::Array{<:Real}), txt::Union{String,Vector{String}}, hdr::Vector{String}, geom::Int, d::Dict)::GDtype
+Base.@nospecializeinfer function _mat2ds(@nospecialize(mat::Array{<:Real}), txt::Union{String,Vector{String}}, hdr::Vector{String}, geom::Int, d::Dict)::GDtype
 
 	coln = hlp_desnany_vstr(d, [:colnames])
 	(!isempty(txt)) && return text_record(mat, txt,  hdr)
@@ -414,7 +414,7 @@ Cut a GMTdataset D with the indices in INDS but updating the colnames and the Ti
 INDS is a Tuple of 2 with ranges in rows and columns. Ex: (:, 1:3) or (:, [1,4,7]), etc...
 Attention, if original had attributes other than 'Timeinfo' there is no guarentie that they remain correct. 
 """
-function mat2ds(@nospecialize(D::GMTdataset), @nospecialize(inds))::GMTdataset
+Base.@nospecializeinfer function mat2ds(@nospecialize(D::GMTdataset), @nospecialize(inds))::GMTdataset
 	(length(inds) != ndims(D)) && error("\tNumber of GMTdataset dimensions and indices components must be the same.\n")
 	_coln = isempty(D.colnames) ? String[] : (inds[2] === Colon() || last(inds[2]) <= length(D.colnames) ? D.colnames[inds[2]] : String[])
 	(!isempty(_coln) && (typeof(inds[1]) == Colon) && length(D.colnames) > size(D,2)) && append!(_coln, [D.colnames[end]])	# Append text colname if exists
@@ -486,7 +486,7 @@ If 'mat' is a matrix optionally use a 'names' vector (must have size(mat,2) elem
 function add2ds!(D::GMTdataset, mat, ind::Int=0; name::AbstractString="", names::Vector{<:AbstractString}=AbstractString[])
 	_add2ds_1(D, mat, ind, name, names)
 end
-function _add2ds_1(@nospecialize(D), @nospecialize(mat), ind::Int, name::AbstractString, names::Vector{<:AbstractString})
+Base.@nospecializeinfer function _add2ds_1(@nospecialize(D), @nospecialize(mat), ind::Int, name::AbstractString, names::Vector{<:AbstractString})
 	(isvector(mat) && size(D,1) != length(mat)) && error("Number of rows in GMTdataset and adding vector elements do not match.")
 	(isa(mat, Matrix) && size(mat,1) > 1 && size(D,1) != size(mat,1)) && error("Number of rows in GMTdataset and adding matrix do not match.")
 	n_newCols = isvector(mat) ? 1 : size(mat,2)
@@ -520,7 +520,7 @@ function add2ds!(D::Vector{<:GMTdataset}, mat, ind::Int=0; name::AbstractString=
 end
 
 # ---------------------------------------------------------------------------------------------------
-function add2ds!(@nospecialize(D::GMTdataset); name::AbstractString="", names::Vector{<:AbstractString}=AbstractString[])
+Base.@nospecializeinfer function add2ds!(@nospecialize(D::GMTdataset); name::AbstractString="", names::Vector{<:AbstractString}=AbstractString[])
 	# Method for fixing the colnames and/or the bbox in DS that had their matrix extended.
 	# 'name' and 'names' are only usable if 'D' already has 'colnames'
 	isempty(D.colnames) && (D.colnames = [string("Col.",k) for k=1:size(D,2)])
@@ -1342,7 +1342,7 @@ function mat2img16(mat::AbstractArray{<:Unsigned}; x=Float64[], y=Float64[], v=F
 	d = KW(kw)
 	helper_mat2img(mat, vec(Float64.(x)), vec(Float64.(y)), vec(Float64.(v)), vec(Float64.(hdr)), proj4, wkt, cmap, is_transposed, d)
 end
-function helper_mat2img(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}, v::Vector{Float64}, hdr::Vector{Float64},
+Base.@nospecializeinfer function helper_mat2img(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}, v::Vector{Float64}, hdr::Vector{Float64},
                         proj4::String, wkt::String, cmap::GMTcpt, is_transposed::Bool, d::Dict)
 	nx = size(mat, 2);		ny = size(mat, 1);
 	if (is_transposed)  nx, ny = ny, nx  end
@@ -1465,7 +1465,7 @@ function _u16scalefull!(img::AbstractArray{UInt8}, mat::AbstractArray)
 	end
 end
 
-function _mat2img_u16(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}, v::Vector{Float64},
+Base.@nospecializeinfer function _mat2img_u16(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}, v::Vector{Float64},
                       hdr::Vector{Float64}, proj4::String, wkt::String, @nospecialize(img8), d::Dict{Symbol,Any})
 	# Take an array of UInt16 and scale it down to UInt8. Input can be 2D or 3D.
 	# If the kw variable 'stretch' is used, we stretch the intervals in 'stretch' to [0 255].
@@ -1537,7 +1537,7 @@ function mat2img(mat::Union{GMTgrid,Matrix{<:AbstractFloat}}; x=Float64[], y=Flo
 	             proj4::String="", wkt::String="", GI::Union{GItype,Nothing}=nothing, clim=[0,255], cmap=GMTcpt(), kw...)
 	_mat2img_float(mat, vec(Float64.(x)), vec(Float64.(y)), vec(Float64.(hdr)), proj4, wkt, GI, clim, cmap, KW(kw))
 end
-function _mat2img_float(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}, hdr::Vector{Float64},
+Base.@nospecializeinfer function _mat2img_float(@nospecialize(mat), x::Vector{Float64}, y::Vector{Float64}, hdr::Vector{Float64},
 	                    proj4::String, wkt::String, @nospecialize(GI), @nospecialize(clim), @nospecialize(cmap), d::Dict{Symbol,Any})
 	# This is the same as Matlab's imagesc() ... plus some extras.
 
@@ -1696,7 +1696,7 @@ function slicecube(G::GMTgrid{T,3}, slice::Union{Int, AbstractVector{<:Int}}; ax
                    x=Float64[], y=Float64[]) where T
 	_slicecube_layer(G, slice, lowercase(string(axis)), asvec64(x), asvec64(y))
 end
-function _slicecube_layer(G::GMTgrid{T,3}, @nospecialize(slice), _axis::String, x::Vector{Float64}, y::Vector{Float64}) where T
+Base.@nospecializeinfer function _slicecube_layer(G::GMTgrid{T,3}, @nospecialize(slice), _axis::String, x::Vector{Float64}, y::Vector{Float64}) where T
 	# Method that slices grid cubes. SLICE is the row|col|layer number. AXIS picks the axis to be sliced
 	# This method lets us slice a cube along any or all of the x|y|z axis
 	(ndims(G) < 3 || size(G,3) < 2) && error("This is not a cube grid.")
@@ -2408,7 +2408,7 @@ function mat2grid(mat::Array{T,N}; reg=0, x=Float64[], y=Float64[], v=Float64[],
 	          proj4, wkt, epsg, geog, title, tit, rem, cmd, names, Float32(scale), Float32(offset), layout,
 	          is_transposed, x_unit, y_unit, v_unit, z_unit, eqc != 0)
 end
-function _mat2grid(@nospecialize(mat), reg::Int, x::Vector{Float64}, y::Vector{Float64},
+Base.@nospecializeinfer function _mat2grid(@nospecialize(mat), reg::Int, x::Vector{Float64}, y::Vector{Float64},
                    v::Vector{Float64}, hdr::Vector{Float64}, proj4::String, wkt::String, epsg::Int, geog::Int,
                    title::String, tit::String, rem::String, cmd::String, names::Vector{String}, scale::Float32,
                    offset::Float32, layout::String, is_transposed::Bool, x_unit::String, y_unit::String,
@@ -2456,7 +2456,7 @@ function _mat2grid(@nospecialize(mat), reg::Int, x::Vector{Float64}, y::Vector{F
 end
 
 # This method creates a new GMTgrid but retains all the header data from the GI object
-function mat2grid(mat::Array{T,N}, @nospecialize(GI::GItype)) where {T,N}
+Base.@nospecializeinfer function mat2grid(mat::Array{T,N}, @nospecialize(GI::GItype)) where {T,N}
 	isT = istransposed(mat)
 	hasnans = any(!isfinite, mat) ? 2 : 1
 	x_unit, y_unit, v_unit, z_unit = isa(GI, GMTgrid) ? (GI.x_unit, GI.y_unit, GI.v_unit, GI.z_unit) : ("", "", "", "")
@@ -2466,10 +2466,10 @@ function mat2grid(mat::Array{T,N}, @nospecialize(GI::GItype)) where {T,N}
 	Go
 end
 
-mat2grid(f::Function, xx::AbstractVector{<:Float64}, yy::AbstractVector{<:Float64}; reg::Int=0, proj4::String="", proj::String="", wkt::String="", epsg::Int=0, tit::String="", rem::String="") =
+Base.@nospecializeinfer mat2grid(@nospecialize(f::Function), @nospecialize(xx::AbstractVector{<:Float64}), @nospecialize(yy::AbstractVector{<:Float64}); reg::Int=0, proj4::String="", proj::String="", wkt::String="", epsg::Int=0, tit::String="", rem::String="") =
 	mat2grid(f; x=xx, y=yy, reg=reg, proj4=proj4, proj=proj, wkt=wkt, epsg=epsg, tit=tit, rem=rem)
 
-function mat2grid(f::Function; reg::Int=0, x::AbstractVector{<:Float64}=Float64[], y::AbstractVector{<:Float64}=Float64[], proj4::String="", proj::String="", wkt::String="", epsg::Int=0, tit::String="", rem::String="")
+Base.@nospecializeinfer function mat2grid(@nospecialize(f::Function); reg::Int=0, @nospecialize(x::AbstractVector{<:Float64}=Float64[]), @nospecialize(y::AbstractVector{<:Float64}=Float64[]), proj4::String="", proj::String="", wkt::String="", epsg::Int=0, tit::String="", rem::String="")
 	(isempty(x) || isempty(y)) && error("Must transmit the domain coordinates over which to calculate function.")
 	(isempty(proj4) && !isempty(proj)) && (proj4 = proj)	# Allow both proj4 or proj keywords
 	z = Array{Float32,2}(undef, length(y), length(x))
@@ -2535,7 +2535,7 @@ function grid2img(G::GMTgrid{<:Unsigned})
 end
 
 # ---------------------------------------------------------------------------------------------------
-function grdimg_hdr_xy(@nospecialize(mat), reg::Int, hdr::Vector{Float64}, x::Vector{Float64}, y::Vector{Float64}, is_transposed=false)
+Base.@nospecializeinfer function grdimg_hdr_xy(@nospecialize(mat), reg::Int, hdr::Vector{Float64}, x::Vector{Float64}, y::Vector{Float64}, is_transposed=false)
 	# Thin wrapper: extract all mat-dependent info here, so _grdimg_hdr_xy needs no mat argument
 	row_dim, col_dim = is_transposed ? (2,1) : (1,2)
 	nx::Int = size(mat, col_dim);	ny::Int = size(mat, row_dim)

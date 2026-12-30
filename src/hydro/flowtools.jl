@@ -510,7 +510,7 @@ Sørensen, Zinko & Seibert (2006), Hydrology and Earth System Sciences 10, on th
 """
 twi(F::flownet; method::Union{Symbol,String}=:mfd, p::Real=1.1, minslope::Real=0.001, progress=nothing) =
 	invokelatest(_twi, F, Symbol(method), Float64(p), Float64(minslope), progress)
-function _twi(F::flownet, m::Symbol, p::Float64, tmin::Float64, @nospecialize(progress))
+Base.@nospecializeinfer function _twi(F::flownet, m::Symbol, p::Float64, tmin::Float64, @nospecialize(progress))
 	A = (m == :d8) ? _hydro_acc(F, nothing, true) :
 	    (m in (:mfd, :dinf)) ? _hydro_acc_multi(F, nothing, true, m, p,
 	                                             (progress === nothing) ? nothing : (f, s) -> progress(0.9f, s)) :

@@ -257,18 +257,18 @@ function align_string(str::AbstractString, field_width::Int, alignment::Symbol; 
 	return " "^lpad * str * " "^rpad
 end
 
-function pretty_table(@nospecialize(data::Any); kwargs...)
+Base.@nospecializeinfer function pretty_table(@nospecialize(data::Any); kwargs...)
 	io = stdout isa Base.TTY ? IOContext(stdout, :limit => true) : stdout
 	pretty_table(io, data; kwargs...)
 end
 
-function pretty_table(::Type{String}, @nospecialize(data::Any); color::Bool = false, kwargs...)
+Base.@nospecializeinfer function pretty_table(::Type{String}, @nospecialize(data::Any); color::Bool = false, kwargs...)
 	io = IOContext(IOBuffer(), :color => color)
 	pretty_table(io, data; kwargs...)
 	return String(take!(io.io))
 end
 
-function pretty_table(@nospecialize(io::IO), @nospecialize(data::Any); header::Union{Nothing, AbstractVector, Tuple} = nothing, kwargs...)
+Base.@nospecializeinfer function pretty_table(@nospecialize(io::IO), @nospecialize(data::Any); header::Union{Nothing, AbstractVector, Tuple} = nothing, kwargs...)
 	istable = Tables.istable(data)
 
 	if istable
@@ -500,7 +500,7 @@ const T_BACKENDS = Union{Val{:auto}, Val{:text}}
 ############################################################################################
 
 # This function creates the structure that holds the global print information.
-function _print_info(
+Base.@nospecializeinfer function _print_info(
 	@nospecialize(data::Any),
 	@nospecialize(io::IOContext);
 	alignment::Union{Symbol, Vector{Symbol}} = :r,
@@ -567,7 +567,7 @@ end
 # This is the low level function that prints the table. In this case, `data` must be
 # accessed by `[i, j]` and the size of the `header` must be equal to the number of columns
 # in `data`.
-function _print_table(
+Base.@nospecializeinfer function _print_table(
 	@nospecialize(io::IO),
 	@nospecialize(data::Any);
 	alignment::Union{Symbol, Vector{Symbol}} = :r,
@@ -1366,7 +1366,7 @@ end
 ############################################################################################
 
 # Fill the the string matrix table.
-function _text_fill_string_matrix!(
+Base.@nospecializeinfer function _text_fill_string_matrix!(
 	@nospecialize(io::IOContext),
 	table_str::Matrix{Vector{String}},
 	ptable::ProcessedTable,
@@ -2354,7 +2354,7 @@ end
 #
 
 # Print the entire table data.
-function _text_print_table!(display::Display, ptable::ProcessedTable, table_str::Matrix{Vector{String}}, actual_columns_width::Vector{Int},
+Base.@nospecializeinfer function _text_print_table!(display::Display, ptable::ProcessedTable, table_str::Matrix{Vector{String}}, actual_columns_width::Vector{Int},
 	continuation_row_line::Int, num_lines_in_row::Vector{Int}, num_lines_around_table::Int,
 	# Configurations.
 	body_hlines::Vector{Int},
@@ -2520,7 +2520,7 @@ end
 #
 # NOTE: `cell_str` must contain the printable text cell always.
 #=
-function _print_custom_text_cell!(display::Display, cell_data::CustomTextCell, cell_processed_str::String,
+Base.@nospecializeinfer function _print_custom_text_cell!(display::Display, cell_data::CustomTextCell, cell_processed_str::String,
 	l::Int, @nospecialize(highlighters::Ref{Any}),)
 	cell_printable_textwidth = printable_textwidth(cell_processed_str)
 
@@ -2568,7 +2568,7 @@ function _print_omitted_cell_summary(display::Display, num_omitted_cols::Int, nu
 end
 
 # Process the cell by applying the correct alignment and also verifying the highlighters.
-function _text_process_data_cell(ptable::ProcessedTable, cell_data::Any, cell_str::String, i::Int, j::Int, l::Int,
+Base.@nospecializeinfer function _text_process_data_cell(ptable::ProcessedTable, cell_data::Any, cell_str::String, i::Int, j::Int, l::Int,
 	column_width::Int, alignment::Symbol, @nospecialize(highlighters::Ref{Any}))
 	# Notice that `(i, j)` are the indices of the printed data. It means that it refers to
 	# the ith data row and jth data column that will be printed. We need to convert those
@@ -3041,7 +3041,7 @@ end
 
 # Parse the table `cell` of type `T` and return a vector of `String` with the parsed cell
 # text, one component per line.
-function _text_parse_cell(@nospecialize(io::IOContext), cell::Any;
+Base.@nospecializeinfer function _text_parse_cell(@nospecialize(io::IOContext), cell::Any;
 	autowrap::Bool = true,
 	cell_data_type::DataType = Nothing,
 	cell_first_line_only::Bool = false,
@@ -3070,7 +3070,7 @@ function _text_parse_cell(@nospecialize(io::IOContext), cell::Any;
 	return cell_vstr
 end
 
-function _text_parse_cell(@nospecialize(io::IOContext), cell::CustomTextCell; kwargs...)
+Base.@nospecializeinfer function _text_parse_cell(@nospecialize(io::IOContext), cell::CustomTextCell; kwargs...)
 	# Call the API function to reset all the fields in the custom text cell.
 	@warn "The API for `CustomTextCell` is not implemented yet."
 	#=
@@ -3086,7 +3086,7 @@ _text_parse_cell(@nospecialize(io::IOContext), cell::UndefinedCell; kwargs...) =
 
 # --------------------------------------------------------------------------------------------
 
-function _text_render_cell(::Val{:print}, @nospecialize(io::IOContext), v::Any;
+Base.@nospecializeinfer function _text_render_cell(::Val{:print}, @nospecialize(io::IOContext), v::Any;
 	compact_printing::Bool = true, isstring::Bool = false, limit_printing::Bool = true, linebreaks::Bool = false)
 	# Create the context that will be used when rendering the cell. Notice that the
 	# `IOBuffer` will be neglected.
@@ -3098,7 +3098,7 @@ function _text_render_cell(::Val{:print}, @nospecialize(io::IOContext), v::Any;
 		compact_printing = compact_printing, isstring = isstring, linebreaks = linebreaks)
 end
 
-function _text_render_cell(::Val{:print}, @nospecialize(io::IOContext), str::AbstractString;
+Base.@nospecializeinfer function _text_render_cell(::Val{:print}, @nospecialize(io::IOContext), str::AbstractString;
 	compact_printing::Bool = true, isstring::Bool = false, limit_printing::Bool = true, linebreaks::Bool = false)
 	vstr = linebreaks ? string.(split(str, '\n')) : [str]
 
@@ -3114,7 +3114,7 @@ function _text_render_cell(::Val{:print}, @nospecialize(io::IOContext), str::Abs
 	return output_str
 end
 
-function _text_render_cell(::Val{:show}, @nospecialize(io::IOContext), v::Any;
+Base.@nospecializeinfer function _text_render_cell(::Val{:show}, @nospecialize(io::IOContext), v::Any;
 	compact_printing::Bool = true, linebreaks::Bool = false, limit_printing::Bool = true, isstring::Bool = false)
 	# Create the context that will be used when rendering the cell.
 	context = IOContext(io, :compact => compact_printing, :limit => limit_printing)
@@ -3125,7 +3125,7 @@ function _text_render_cell(::Val{:show}, @nospecialize(io::IOContext), v::Any;
 		compact_printing = compact_printing, linebreaks = linebreaks, limit_printing = limit_printing, isstring = isstring)
 end
 
-function _text_render_cell(::Val{:show}, @nospecialize(io::IOContext), v::AbstractString; compact_printing::Bool = true,
+Base.@nospecializeinfer function _text_render_cell(::Val{:show}, @nospecialize(io::IOContext), v::AbstractString; compact_printing::Bool = true,
 	linebreaks::Bool = false, limit_printing::Bool = true, isstring::Bool = false)
 	# Create the context that will be used when rendering the cell.
 	context = IOContext(io, :compact => compact_printing, :limit => limit_printing)

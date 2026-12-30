@@ -76,7 +76,7 @@ To see the full documentation type: ``@? surface``
 function surface(cmd0::String="", arg1::Union{Nothing, MatGDsGd}=nothing; kw...)::Union{Nothing, GMTgrid, String}
 	invokelatest(_surface, cmd0, arg1, init_module(false, kw...)[1])		# Also checks if the user wants ONLY the HELP mode
 end
-function _surface(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
+Base.@nospecializeinfer function _surface(cmd0::String, @nospecialize(arg1), d::Dict{Symbol,Any})
 	d = seek_auto_RI(d, cmd0, arg1)				# If -R -I (or one of them) not set, guess.
 
 	if ((val = find_in_dict(d, [:preproc :preprocess])[1]) !== nothing)

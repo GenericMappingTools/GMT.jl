@@ -10,13 +10,13 @@ pow(b,e)  = b ^ e
 
 # Used by the tiny stubs that receive a variety of types but must send only concrete types to the functions that do the work.
 # Input is returned as is (no copy) when it already has the wished type.
-function asvec64(@nospecialize(x))::Vector{Float64}
+Base.@nospecializeinfer function asvec64(@nospecialize(x))::Vector{Float64}
 	isa(x, Vector{Float64}) ? x : isa(x, Real) ? [Float64(x)] : isa(x, AbstractArray) ? vec(Array{Float64}(x)) : Float64[Float64(v) for v in x]
 end
-function ds64(@nospecialize(D))::GMTdataset{Float64,2}
+Base.@nospecializeinfer function ds64(@nospecialize(D))::GMTdataset{Float64,2}
 	isa(D, GMTdataset{Float64,2}) ? D : mat2ds(Matrix{Float64}(D.data), D)
 end
-function asmat64(@nospecialize(x))::Matrix{Float64}
+Base.@nospecializeinfer function asmat64(@nospecialize(x))::Matrix{Float64}
 	isa(x, GMTdataset) && (x = x.data)
 	isa(x, Matrix{Float64}) ? x : Matrix{Float64}(x)
 end
@@ -1026,7 +1026,7 @@ fliplr(A) = reverse(A, dims=2)
 flipdim(A,dim)  = reverse(A, dims=dim)
 flipdim!(A,dim) = reverse!(A, dims=dim)
 #feval(fn_str, args...) = eval(Symbol(fn_str))(args...)
-numel(args...)::Int = length(args...)
+Base.@nospecializeinfer numel(@nospecialize(x))::Int = length(x)
 dec2bin(n::Integer, mindigits::Int=0) = string(n, base=2, pad=mindigits)
 bin2dec(b::Union{AbstractString, Char}) = parse(Int, b, base=2)
 
