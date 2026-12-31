@@ -175,8 +175,9 @@ function gd2gmt_helper(input, sds; short::Bool=false)
 	scale_factor, add_offset, got_fill_val, fill_val = Float32(1), Float32(0), false, Float32(0)
 	if (sds > 0)					# Must fish the SUBDATASET name in in gdalinfo
 		# Let's fish the SDS 1 name in: SUBDATASET_1_NAME=NETCDF:"AQUA_MODIS.20210228.L3m.DAY.NSST.sst.4km.NRT.nc":sst
-		info = gdalinfo(input)
-		@assert info !== nothing "Input has no information. Must be an error"
+		_info = gdalinfo(input)
+		@assert _info !== nothing "Input has no information. Must be an error"
+		info::String = _info			# Typed, otherwise loading LibGit2 (Revise does) invalidates the findall() below
 		ind = findall("SUBDATASET_", info)
 		nn = 0
 		for k = 1:2:length(ind)

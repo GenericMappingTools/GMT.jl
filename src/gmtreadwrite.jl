@@ -1063,7 +1063,7 @@ end
 
 # --------------------------------------------------------------------------------------------------------
 Base.@kwdef mutable struct ModeleCarte
-	fp::IO = devnull
+	fp::IOStream				# Concrete. With ::IO, loading LibGit2 (Revise does) invalidated gmtread() and so plot()
 	ab::Int = 0
 	ntete::Int = 0
 	sens::Int = 0
