@@ -144,7 +144,10 @@ function _gmt(cmd::String, args::Vector{Any})
 		r = replace(r, "-4 " => "-q ");	r = replace(r, "-5 " => "-c ");	r = replace(r, "-6 " => "-s ")
 		r = replace(r, "-7 " => "-e ");	r = replace(r, "-8 " => "-o ");
 	end
+	ismath = has_math_markers(r)				# Typst or LaTeX expressions have characters that GMT would eat
+	ismath && (r = hide_math_chars(r))
 	LL = GMT_Create_Options(G_API[], 0, r)		# It uses also the fact that GMT parses and check options
+	ismath && restore_math_chars(LL)
 
 	# 4. Preprocess to update GMT option lists and return info array X
 	pLL = Ref([LL], 1)
@@ -302,6 +305,20 @@ end
 # -----------------------------------------------------------------------------------------------
 function ressurectGDAL()	# Because GMT may call GDALDestroyDriverManager()
 	(Gdal.GDALGetDriverCount() == 0) && (Gdal.GDALDestroyDriverManager(); Gdal.resetdrivers())
+end
+
+# ---------------------------------------------------------------------------------------------------
+function restore_math_chars(LL::Ptr{GMT_OPTION})
+	# Put back the characters that hide_math_chars() replaced in Typst and LaTeX expressions
+	while (LL != C_NULL)
+		opt = unsafe_load(LL)
+		if (opt.arg != C_NULL)
+			arg = unsafe_string(opt.arg)
+			new = show_math_chars(arg)
+			(new != arg) && GC.@preserve new GMT_Update_Option(G_API[], LL, pointer(new))
+		end
+		LL = opt.next
+	end
 end
 
 #= ---------------------------------------------------------------------------------------------------

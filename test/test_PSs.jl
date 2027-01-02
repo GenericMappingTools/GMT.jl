@@ -291,6 +291,23 @@ basemap(region=(-5, 5, -5, 5), proj="X10c", frame=(axes=:WSne, annot=:auto, grid
 text(txt_ds, justify=:CM, font=(10,"Times-Roman"), offset=offsets, Vd=dbg2)
 @test superscript("4") == "@+4@+"
 @test mathtex("4") == "@[4@["
+@test typst("a+b + 1") == "<typst>a+ b + 1</typst>"
+@test occursin("-Bx+l\"S <typst>sigma_(x x)^2</typst>\"", basemap(region=(0,6,0,6), xlabel="S " * typst("sigma_(x x)^2"), Vd=dbg2))
+@test occursin("+t\"<math>x^2</math>\"", basemap(region=(0,6,0,6), title="<math>x^2</math>", Vd=dbg2))
+@test occursin("\\074b\\076", basemap(region=(0,6,0,6), title="a<b>", Vd=dbg2))
+let s = "<typst>f'(x) > 10 \"km\"</typst>", fname = joinpath(tempdir(), "GMTjl_typst.ps")	# Quotes and > must reach GMT
+	for kw in ((xlabel="D " * s,), (frame=(axes=:WSen, xlabel="D " * s),))
+		basemap(; region=(0,6,0,6), kw..., savefig=fname)
+		@test occursin("D " * s, replace(read(fname, String), r"\\([()<>])" => s"\1")) || occursin("%%BeginDocument", read(fname, String))
+	end
+	cmd = basemap(region=(0,6,0,6), xlabel="D " * s, title=s, Vd=dbg2)		# Must be usable in a shell
+	@test !any(iscntrl, cmd)
+	@test occursin("x+l\"D <typst>f'(x) > 10 \\\"km\\\"</typst>\"", cmd)
+	@test !GMT.has_redirection(cmd) && GMT.has_redirection(cmd * " > lixo.ps")
+	gmt(cmd * " > " * fname)				# And by gmt()
+	@test count("f'", read(fname, String)) >= 2
+	rm(fname, force=true)
+end
 
 println("	ANNOTATE")
 let pts = [-3.0 -3.0; -3.0 3.0; 3.0 3.0; 3.0 -3.0],

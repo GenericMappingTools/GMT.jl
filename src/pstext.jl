@@ -239,13 +239,31 @@ text!(; text::Union{AbstractString, Vector{AbstractString}}="", x=nothing, y=not
 =#
 
 # ---------------------------------------------------------------------------------------------------
-export rich, subscript, superscript, underline, smallcaps, greek, mathtex
+export rich, subscript, superscript, underline, smallcaps, greek, mathtex, typst
 subscript(arg)   = string("@-", arg, "@-")
 superscript(arg) = string("@+", arg, "@+")
 underline(arg)   = string("@_", arg, "@_")
 smallcaps(arg)   = string("@#", arg, "@#")
 greek(arg)       = string("@~", arg, "@~")
 mathtex(arg)     = string("@[", arg, "@[")
+
+"""
+    typst(expr)
+
+Mark `expr` as a Typst math expression, to use in titles, subtitles, axis labels and text strings.
+
+`expr` is Typst math without the enclosing `\$`. Join it with plain text using `*`. A space is added after
+each `+` that is followed by a letter because GMT could take it as the start of a modifier.
+
+Requires a GMT version with Typst support and the `typst` executable (version 0.12 or later) in the system path.
+GMT text escapes, such as those made by `subscript` or `greek`, are not interpreted in strings with Typst expressions.
+
+### Example
+```julia
+basemap(region=(0,10,0,10), xlabel="Stress " * typst("sigma_(x x)^2") * " (MPa)", show=true)
+```
+"""
+typst(arg)       = string("<typst>", replace(string(arg), r"\+(?=[A-Za-z])" => "+ "), "</typst>")
 function rich(args...; kwargs...)
 	# rich("H", subscript("2"), greek("O")," is the ", smallcaps("formula")," for ", rich(underline("water"), color=:red, font="Helvetica", size=16))
 	tx, close = "", String[]
