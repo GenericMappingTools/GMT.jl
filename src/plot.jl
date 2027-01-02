@@ -174,7 +174,7 @@ Base.@nospecializeinfer function _plotyy(@nospecialize(arg1), @nospecialize(arg2
 			# form: "aa bb" but since they wont be fully parsed again by parse_B we loose the info about the sapces.
 			# The trick is to find and replace the sapces inside the " " chunks like parse_B does and let it undo
 			# the replacing without inserting extras -B, like the "aa -Bbb" that would otherwise result.
-			t = findall(isequal('"'), opt_B)	# Find indices of the " and hope they came in pairs.
+			t = [r[1] for r in findall(r"(?<!\\)\"", opt_B)]	# Find indices of the (not escaped) " and hope they came in pairs.
 			if (!isempty(t))					# Have a title and maybe an ylabel (or vice-versa)
 				opt_B = opt_B[1:t[1]] * replace(opt_B[t[1]+1:t[2]-1], ' '=>'\x7f') * opt_B[t[2]:end]
 				if (length(t) == 4)				# Have also an ylabel

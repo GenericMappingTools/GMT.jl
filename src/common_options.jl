@@ -1111,7 +1111,7 @@ function parse_B(d::Dict{Symbol,Any}, cmd::String, opt_B__::String="", del::Bool
 		if (got_Bstring)		# Must check for spaces in titles, like in "ya10g10 +t\"Sector Diagram\""
 			first = false
 			for k in eachindex(opt_B)
-				(opt_B[k] == '"') && (first = !first;	continue)	# Do not change more than once until become true again
+				(opt_B[k] == '"' && (k == 1 || opt_B[prevind(opt_B, k)] != '\\')) && (first = !first;	continue)	# Do not change more than once until become true again
 				if (first && opt_B[k] == ' ')		# Replace space after a \" by the invisible ascii Char(127)
 					opt_B = opt_B[1:k-1] * '\x7f' * opt_B[k+1:end]
 					continue
@@ -1131,8 +1131,10 @@ function parse_B(d::Dict{Symbol,Any}, cmd::String, opt_B__::String="", del::Bool
 				(farg == "") && (farg = "auto")		# Can't take the risk of letting go a "". GMT would (Ghrr) error
 			end
 			_tt, a_par = replace(str_with_blancs(farg), ' '=>'\x7f'), ""
-			_tt = replace(_tt, ">" => "\\076")		# Avoid the shit of the shells taking precedence in parsing the > and < symbols
-			_tt = replace(_tt, "<" => "\\074")
+			if (!has_math_markers(_tt))		# GMT only recognizes the <typst> and <math> markers if they are not escaped
+				_tt = replace(_tt, ">" => "\\076")	# Avoid the shit of the shells taking precedence in parsing the > and < symbols
+				_tt = replace(_tt, "<" => "\\074")
+			end
 		else
 			_tt, a_par = fun(; arg...)
 		end
@@ -2263,7 +2265,7 @@ function finish_PS(d::Dict{Symbol,Any}, cmd::Vector{String}, output::String, K::
 	# Finish a PS creating command. All PS creating modules should use this.
 	IamModern[] && return cmd  			# In Modern mode this fun does not play
 	for k = 1:length(cmd)
-		if (!occursin(" >", cmd[k]))	# Nested calls already have the redirection set
+		if (!has_redirection(cmd[k]))	# Nested calls already have the redirection set
 			cmd[k] = (k == 1) ? finish_PS(d, cmd[k], output, K, O) : finish_PS(d, cmd[k], output, true, true)
 		end
 	end
@@ -3377,10 +3379,45 @@ function ticks(labels, pos=nothing; axis="x", primary="p")
 end
 # ---------------------------------------------------------------------------------------------------
 
+# Does the string have a LaTeX (<math>...</math>) or Typst (<typst>...</typst>) expression?
+has_math_markers(str::AbstractString)::Bool = occursin(r"<(typst|math)>.*</\1>"s, str)
+
+# Commands carry these expressions as one would write them in a shell, i.e. inside double quotes and with the inner
+# double quotes as \". But GMT_Create_Options() removes all double quotes, takes a single quote as the start of a
+# quoted text and a lonely '>' as a redirection. So _gmt() hides those characters just before calling it and uses
+# show_math_chars() to put them back once the command is split into options.
+function hide_math_chars(cmd::String)::String
+	io, quoted, escaped = IOBuffer(), false, false
+	for c in cmd
+		if (escaped)
+			(c == '"') ? print(io, '\x01') : print(io, '\\', c)
+			escaped = false
+		elseif (c == '\\')
+			escaped = true
+		else
+			(c == '"') && (quoted = !quoted)
+			print(io, (quoted && c == '\'') ? '\x02' : (quoted && c == '>') ? '\x03' : c)
+		end
+	end
+	escaped && print(io, '\\')
+	return String(take!(io))
+end
+show_math_chars(str::AbstractString)::String = replace(str, '\x01' => '"', '\x02' => '\'', '\x03' => '>')
+
+# Escape the double quotes that are inside a Typst or LaTeX expression
+escape_math_quotes(str::AbstractString)::String =
+	replace(str, r"<(typst|math)>.*?</\1>"s => m -> replace(m, r"(?<!\\)\"" => "\\\""))
+
+# Does the command have a redirection? A " >" inside a quoted text is not one.
+has_redirection(cmd::String)::Bool = occursin(" >", replace(cmd, r"\"(?:\\.|[^\"\\])*\"" => ""))
+
+# ---------------------------------------------------------------------------------------------------
 function str_with_blancs(str)::String
 	# If the STR string has spaces enclose it with quotes
-	out = string(str)
-	(occursin(" ", out) && !startswith(out, "\"")) && (out = string("\"", out, "\""))
+	out::String = string(str)
+	ismath = has_math_markers(out)		# These must always be quoted because of the < and >
+	ismath && (out = escape_math_quotes(out))
+	((ismath || occursin(" ", out)) && !startswith(out, "\"")) && (out = string("\"", out, "\""))
 	return out
 end
 

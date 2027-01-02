@@ -146,6 +146,9 @@ function GMT_Call_Module(API::Ptr{Cvoid}, _module::AbstractString, mode=0, args=
 	ccall((:GMT_Call_Module, libgmt), Cint, (Cstring, Ptr{UInt8}, Cint, Ptr{Cvoid}), API, _module, mode, args)
 end
 
+function GMT_Update_Option(API::Ptr{Cvoid}, current::Ptr{GMT_OPTION}, arg::Ptr{UInt8})
+	ccall( (:GMT_Update_Option, libgmt), Cint, (Ptr{Cvoid}, Ptr{GMT_OPTION}, Ptr{UInt8}), API, current, arg)
+end
 function GMT_Create_Options(API::Ptr{Cvoid}, argc::Int, args)
 	# VERSATILIZAR PARA O CASO DE ARGS SER STRING OU ARRAY DE STRINGS
 	ccall((:GMT_Create_Options, libgmt), Ptr{GMT_OPTION}, (Cstring, Cint, Cstring), API, argc, args)
@@ -179,9 +182,6 @@ function GMT_Destroy_Args(API::Ptr{Cvoid}, argc::Cint, argv::Ptr{Ptr{Ptr{UInt8}}
 end
 function GMT_Destroy_Cmd(API::Ptr{Cvoid}, cmd::Ptr{Ptr{UInt8}})
 	ccall( (:GMT_Destroy_Cmd, libgmt), Cint, (Ptr{Cvoid}, Ptr{Ptr{UInt8}}), API, cmd)
-end
-function GMT_Update_Option(API::Ptr{Cvoid}, current::Ptr{GMT_OPTION}, arg::Ptr{UInt8})
-	ccall( (:GMT_Update_Option, libgmt), Cint, (Ptr{Cvoid}, Ptr{GMT_OPTION}, Ptr{UInt8}), API, current, arg)
 end
 function GMT_Delete_Option(API::Ptr{Cvoid}, current::Ptr{GMT_OPTION}, head::Ptr{Ptr{GMT_OPTION}})
 	ccall( (:GMT_Delete_Option, libgmt), Cint, (Ptr{Cvoid}, Ptr{GMT_OPTION}, Ptr{Ptr{GMT_OPTION}}), API, current, head)
